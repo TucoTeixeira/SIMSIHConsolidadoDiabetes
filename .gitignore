@@ -1,0 +1,22 @@
+# Microdados: ficam no Kaggle (ver README.md)
+*.parquet
+*.parquet.parcial
+sergipe/SIM/20*/
+sergipe/SIH/20*/
+brasil/dados/brutos/
+brasil/dados/consolidado/
+**/kaggle/dataset/.tmp_*/
+# Tabelas do DATASUS e listas do IBGE: baixadas pelos scripts de coleta
+**/dicionarios/SIM/
+**/dicionarios/SIH/
+brasil/dicionarios/ibge_municipios.json
+# Saidas de execucao (os logs de coleta em CSV ficam)
+**/logs/*.txt
+brasil/logs/tratamento_*.csv
+# Ambiente
+.quarto/
+*_files/
+__pycache__/
+.Rhistory
+.RData
+.Rproj.user/

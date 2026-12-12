@@ -1,0 +1,602 @@
+---
+title: "Diabetes mellitus em Sergipe: mortalidade e internações hospitalares, 2015 a 2024"
+subtitle: "Resultados e conclusões a partir do SIM e do SIH/SUS"
+author: "Arthur Teixeira Lima de Santana"
+date: today
+date-format: "DD/MM/YYYY"
+lang: pt
+format:
+  html:
+    toc: true
+    toc-title: "Sumário"
+    number-sections: true
+    embed-resources: true
+    theme: flatly
+    code-fold: true
+    code-summary: "Mostrar código"
+    fig-width: 8
+    fig-height: 4.2
+  typst:
+    toc: true
+    toc-title: "SUMÁRIO"
+    number-sections: true
+    papersize: a4
+    fontsize: 12pt
+    margin:
+      top: 3cm
+      left: 3cm
+      bottom: 2cm
+      right: 2cm
+    echo: false
+    include-in-header:
+      text: |
+        #set figure.caption(separator: [ – ])
+        #show figure: set block(breakable: true)
+        #show table: set text(size: 10pt, hyphenate: false)
+        #show table: set par(justify: false)
+    fig-width: 7
+    fig-height: 3.6
+fig-cap-location: top
+tbl-cap-location: top
+crossref:
+  fig-title: "Gráfico"
+  fig-prefix: "Gráfico"
+  tbl-title: "Tabela"
+  tbl-prefix: "Tabela"
+  title-delim: "\u00a0–"
+  custom:
+    - kind: float
+      key: map
+      reference-prefix: Mapa
+      caption-prefix: Mapa
+      caption-location: top
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r setup}
+#| include: false
+
+library(arrow)
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(knitr)
+
+# Raiz do projeto. Ajustar aqui caso a pasta seja movida.
+raiz <- Sys.getenv("COLETA_DIABETES_ROOT", unset = "C:/ColetaDiabetes/sergipe")
+
+sim <- read_parquet(file.path(raiz, "SIM", "SIM_consolidado_2015_2024.parquet"))
+sih <- read_parquet(file.path(raiz, "SIH", "SIH_consolidado_2015_2024.parquet"))
+
+# Selecao de colunas definida na analise exploratoria (mesmos criterios de
+# scripts/exploratória.R): nao altera as flags de diabetes nem as contagens.
+source(file.path(raiz, "scripts", "selecao_colunas.R"))
+sel_sim <- selecionar_colunas_sim(sim)
+sel_sih <- selecionar_colunas_sih(sih)
+sim <- sel_sim$dados
+sih <- sel_sih$dados
+
+# Agregacao dos obitos por municipio de residencia (scripts/agregacao_municipios.R)
+source(file.path(raiz, "scripts", "agregacao_municipios.R"))
+municipios <- carregar_municipios_se(raiz)
+obitos_municipio_ano <- agregar_obitos_municipio_ano(sim, municipios)
+obitos_municipio <- resumir_periodo(obitos_municipio_ano)
+mun <- obitos_municipio %>% filter(!IGNORADO)
+mun_ignorado <- obitos_municipio %>% filter(IGNORADO)
+
+# Intervalo de confianca de 95% (Wilson) para a proporcao de obitos com
+# qualquer mencao a diabetes em cada municipio
+ic_wilson <- function(x, n, z = 1.96) {
+  p <- x / n
+  centro <- (p + z^2 / (2 * n)) / (1 + z^2 / n)
+  meia <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / (1 + z^2 / n)
+  list(inf = 100 * (centro - meia), sup = 100 * (centro + meia))
+}
+ic <- ic_wilson(mun$OBITOS_DIABETES_QUALQUER, mun$OBITOS_TOTAL)
+mun$IC_INF <- ic$inf
+mun$IC_SUP <- ic$sup
+prop_estado <- 100 * sum(mun$OBITOS_DIABETES_QUALQUER) / sum(mun$OBITOS_TOTAL)
+mun$POSICAO_ESTADO <- case_when(mun$IC_INF > prop_estado ~ "acima",
+                                mun$IC_SUP < prop_estado ~ "abaixo",
+                                TRUE ~ "sem diferença")
+mun_max <- mun[which.max(mun$PROP_DIABETES_QUALQUER), ]
+mun_min <- mun[which.min(mun$PROP_DIABETES_QUALQUER), ]
+aracaju <- mun %>% filter(COD_IBGE == "2800308")
+
+# Agregacao das internacoes de residentes de Sergipe por municipio de residencia
+internacoes_municipio_ano <- agregar_internacoes_municipio_ano(sih, municipios)
+int_mun <- resumir_periodo(internacoes_municipio_ano) %>% filter(!IGNORADO)
+nao_residentes <- resumir_nao_residentes_sih(sih)
+ic <- ic_wilson(int_mun$INTERNACOES_DIABETES_QUALQUER, int_mun$INTERNACOES_TOTAL)
+int_mun$IC_INF <- ic$inf
+int_mun$IC_SUP <- ic$sup
+prop_estado_int <- 100 * sum(int_mun$INTERNACOES_DIABETES_QUALQUER) / sum(int_mun$INTERNACOES_TOTAL)
+int_mun$POSICAO_ESTADO <- case_when(int_mun$IC_INF > prop_estado_int ~ "acima",
+                                    int_mun$IC_SUP < prop_estado_int ~ "abaixo",
+                                    TRUE ~ "sem diferença")
+int_max <- int_mun[which.max(int_mun$PROP_DIABETES_QUALQUER), ]
+int_min <- int_mun[which.min(int_mun$PROP_DIABETES_QUALQUER), ]
+aracaju_int <- int_mun %>% filter(COD_IBGE == "2800308")
+
+# Unidade de analise: internacoes (AIH) x pacientes distintos (chave aproximada)
+sih_diab_res <- sih %>% filter(DIABETES_QUALQUER, residente_se(MUNIC_RES))
+pacientes_diab <- n_distinct(sih_diab_res$CHAVE_PACIENTE)
+
+# Municipio com a maior proporcao: concentracao por estabelecimento e codigo
+diab_max <- sih_diab_res %>% filter(MUNIC_RES == int_max$CODMUNRES)
+pct_estab_max <- 100 * max(table(diab_max$CNES)) / nrow(diab_max)
+estab_max_local <- names(which.max(table(diab_max$CNES))) %in%
+  diab_max$CNES[diab_max$MUNIC_MOV == int_max$CODMUNRES]
+pct_e14_max <- 100 * mean(diab_max$DIAG_PRINC %in% c("E148", "E149"))
+anual_max <- internacoes_municipio_ano %>% filter(CODMUNRES == int_max$CODMUNRES)
+
+# Correlacao entre os municipios: proporcao de internacoes x de obitos
+comparacao <- inner_join(int_mun, mun, by = "COD_IBGE", suffix = c("_INT", "_OBITO"))
+cor_mun <- cor(comparacao$PROP_DIABETES_QUALQUER_INT, comparacao$PROP_DIABETES_QUALQUER_OBITO,
+               method = "spearman")
+
+tabela_municipios <- function(df) {
+  data.frame(
+    `Município` = df$MUNICIPIO,
+    `Óbitos` = fmt_int(df$OBITOS_TOTAL),
+    `Qualquer menção (n)` = fmt_int(df$OBITOS_DIABETES_QUALQUER),
+    `Qualquer menção (%)` = fmt_pct(df$PROP_DIABETES_QUALQUER),
+    `Causa básica (n)` = fmt_int(df$OBITOS_DIABETES_CAUSA_BASICA),
+    `Causa básica (%)` = fmt_pct(df$PROP_DIABETES_CAUSA_BASICA),
+    check.names = FALSE, row.names = NULL
+  )
+}
+
+tabela_internacoes <- function(df) {
+  data.frame(
+    `Município` = df$MUNICIPIO,
+    `Internações` = fmt_int(df$INTERNACOES_TOTAL),
+    `Qualquer menção (n)` = fmt_int(df$INTERNACOES_DIABETES_QUALQUER),
+    `Qualquer menção (%)` = fmt_pct(df$PROP_DIABETES_QUALQUER, 2),
+    `Diagnóstico principal (n)` = fmt_int(df$INTERNACOES_DIABETES_DIAG_PRINC),
+    `Diagnóstico principal (%)` = fmt_pct(df$PROP_DIABETES_DIAG_PRINC, 2),
+    check.names = FALSE, row.names = NULL
+  )
+}
+
+ano_elaboracao <- format(Sys.Date(), "%Y")
+
+# Formatação numérica no padrão brasileiro (vírgula decimal, ponto de milhar)
+fmt_int <- function(x) format(x, big.mark = ".", decimal.mark = ",", scientific = FALSE, trim = TRUE)
+fmt_pct <- function(x, d = 1) paste0(formatC(x, format = "f", digits = d, big.mark = ".", decimal.mark = ","), "%")
+
+# Séries anuais
+serie_sim <- sim %>%
+  group_by(ano = ANO_ARQUIVO) %>%
+  summarise(total = n(), diabetes = sum(DIABETES_QUALQUER), .groups = "drop") %>%
+  mutate(pct = diabetes / total * 100)
+
+serie_sih <- sih %>%
+  group_by(ano = ANO_ARQUIVO) %>%
+  summarise(total = n(), diabetes = sum(DIABETES_QUALQUER), .groups = "drop") %>%
+  mutate(pct = diabetes / total * 100)
+
+faixa <- function(serie, anos) {
+  v <- round(serie$pct[serie$ano %in% anos], 1)
+  paste0("de ", fmt_pct(min(v)), " a ", fmt_pct(max(v)))
+}
+valor <- function(serie, a) fmt_pct(serie$pct[serie$ano == a])
+ano_max <- function(serie) serie$ano[which.max(serie$pct)]
+
+# Efeito do critério de identificação
+sim_cb <- sum(sim$DIABETES_CAUSA_BASICA)
+sim_p1 <- sum(sim$DIABETES_CAUSA_BASICA | sim$DIABETES_PARTE1_LINHAS)
+sim_q  <- sum(sim$DIABETES_QUALQUER)
+sih_dp <- sum(sih$DIABETES_DIAG_PRINC)
+sih_q  <- sum(sih$DIABETES_QUALQUER)
+
+# Paleta e tema dos gráficos
+cor_sim <- "#2a78d6"
+cor_sih <- "#eb6834"
+cor_destaque <- "#f0efec"
+
+tema_relatorio <- theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank(),
+    panel.grid.major.y = element_line(color = "#e1e0d9", linewidth = 0.4),
+    axis.line.x = element_line(color = "#c3c2b7", linewidth = 0.4),
+    axis.ticks = element_blank(),
+    axis.text = element_text(color = "#52514e"),
+    axis.title = element_text(color = "#52514e", size = 10)
+  )
+
+grafico_serie <- function(serie, cor) {
+  ggplot(serie, aes(x = ano, y = pct)) +
+    annotate("rect", xmin = 2019.5, xmax = 2022.5, ymin = -Inf, ymax = Inf, fill = cor_destaque) +
+    annotate("text", x = 2021, y = max(serie$pct) + diff(range(serie$pct)) * 0.12,
+             label = "pandemia de COVID-19", color = "#52514e", size = 3.2) +
+    geom_line(color = cor, linewidth = 1) +
+    geom_point(color = cor, size = 2.5) +
+    scale_x_continuous(breaks = serie$ano) +
+    scale_y_continuous(labels = label_number(accuracy = 0.1, decimal.mark = ",", suffix = "%"),
+                       expand = expansion(mult = c(0.08, 0.2))) +
+    labs(x = "Ano", y = "Proporção") +
+    tema_relatorio
+}
+
+tabela_serie <- function(serie, rotulo_total, rotulo_diab) {
+  out <- data.frame(
+    Ano = serie$ano,
+    a = fmt_int(serie$total),
+    b = fmt_int(serie$diabetes),
+    c = fmt_pct(serie$pct)
+  )
+  names(out) <- c("Ano", rotulo_total, rotulo_diab, "Proporção")
+  out
+}
+```
+
+## RESUMO {.unnumbered .unlisted style="text-align: center;"}
+
+O estudo descreve a participação do diabetes mellitus na mortalidade e nas internações hospitalares do estado de Sergipe entre 2015 e 2024. Utiliza os microdados do Sistema de Informações sobre Mortalidade e do Sistema de Informações Hospitalares do Sistema Único de Saúde, abrangendo `r fmt_int(nrow(sim))` óbitos e `r fmt_int(nrow(sih))` internações, e identifica como relacionados ao diabetes os registros com qualquer menção aos códigos E10 a E14 da Classificação Internacional de Doenças. Os resultados indicam que a proporção de óbitos com menção ao diabetes variou `r faixa(serie_sim, 2015:2024)` no período, com os maiores valores entre 2020 e 2022 e o máximo em `r ano_max(serie_sim)`. A proporção de internações relacionadas ao diabetes variou `r faixa(serie_sih, 2015:2024)`, com valor máximo em `r ano_max(serie_sih)` e redução nos anos seguintes. A análise mostra ainda que a restrição à causa básica de óbito identifica `r fmt_pct(sim_cb / sim_q * 100)` dos óbitos com menção ao diabetes, ao passo que, nas internações, o diagnóstico principal identifica `r fmt_pct(sih_dp / sih_q * 100)` dos casos. Entre os `r nrow(mun)` municípios de residência, a proporção de óbitos com menção ao diabetes no período variou `r paste0('de ', fmt_pct(mun_min$PROP_DIABETES_QUALQUER), ' a ', fmt_pct(mun_max$PROP_DIABETES_QUALQUER))`, e a de internações com menção ao diabetes, `r paste0('de ', fmt_pct(int_min$PROP_DIABETES_QUALQUER, 2), ' a ', fmt_pct(int_max$PROP_DIABETES_QUALQUER, 2))`. Conclui-se que a magnitude estimada da mortalidade associada ao diabetes depende fortemente do critério de identificação adotado e que o comportamento das duas séries durante a pandemia de COVID-19 diferiu, o que requer investigação adicional.
+
+Palavras-chave: diabetes mellitus; mortalidade; hospitalização; sistemas de informação em saúde; Sergipe.
+
+## Dados e critério de identificação
+
+Os dados provêm do Sistema de Informações sobre Mortalidade (SIM), grupo de declarações de óbito, e do Sistema de Informações Hospitalares do Sistema Único de Saúde (SIH/SUS), grupo de Autorizações de Internação Hospitalar (AIH) reduzidas, ambos disponibilizados pelo Departamento de Informação e Informática do SUS (DATASUS) (Brasil, [2026a]; Brasil, [2026b]). Os arquivos foram obtidos por rotina própria em Python, a partir do espelho público em HTTPS do servidor de transferência de arquivos do DATASUS, que replica a sua estrutura de pastas (Saldanha, [2026]), e o tratamento e a consolidação das bases foram executados em R (R Core Team, 2026). O detalhamento das etapas de coleta e tratamento encontra-se no dicionário de variáveis do projeto e na rotina `tratamento_consolidacao.R`.
+
+As bases consolidadas preservam a totalidade dos registros de cada ano, e não apenas os casos de diabetes, de modo a permitir o cálculo de proporções sobre o total. Considerou-se relacionado ao diabetes mellitus todo registro com menção aos códigos E10 a E14 da Classificação Estatística Internacional de Doenças e Problemas Relacionados à Saúde, 10ª revisão (CID-10), em qualquer campo de causa: no SIM, a causa básica e as partes I e II da declaração de óbito; no SIH, o diagnóstico principal e os nove diagnósticos secundários. A seleção dos casos realiza-se por filtragem das colunas de sinalização, conforme a rotina a seguir.
+
+Para a análise, excluíram-se `r length(sel_sim$excluidas)` colunas do SIM, correspondentes às inteiramente vazias e às que apresentavam mais de 85% de valores ausentes, com exceção dos campos de causa do óbito, e `r length(sel_sih$excluidas)` colunas do SIH, correspondentes às inteiramente vazias, às justificativas em texto livre, ao subtipo de financiamento do Fundo de Ações Estratégicas e Compensação (FAEC) e ao CID de notificação. Nenhuma das colunas excluídas participa da identificação dos casos de diabetes, de modo que as bases utilizadas contêm `r ncol(sim)` e `r ncol(sih)` colunas, respectivamente. As colunas mantidas que ainda apresentam valores ausentes, com a respectiva proporção e descrição, constam do Apêndice A.
+
+```{r filtro-diabetes}
+# Casos de diabetes: qualquer menção a CID-10 E10-E14 (coluna calculada
+# em tratamento_consolidacao.R). As bases completas permanecem disponíveis
+# para o cálculo de proporções.
+sim_diabetes <- sim %>% filter(DIABETES_QUALQUER)
+sih_diabetes <- sih %>% filter(DIABETES_QUALQUER)
+```
+
+Ao longo da série, a estrutura dos arquivos manteve-se estável. A única alteração de leiaute identificada consistiu na supressão, a partir de 2019, do campo de registro profissional do médico atestante no SIM, variável que não integra esta análise.
+
+## Mortalidade
+
+No período de 2015 a 2024, registraram-se `r fmt_int(nrow(sim))` óbitos de residentes em Sergipe, dos quais `r fmt_int(nrow(sim_diabetes))` apresentaram menção ao diabetes mellitus. A @tbl-sim e o @fig-sim apresentam a evolução anual dessa proporção.
+
+```{r}
+#| label: tbl-sim
+#| tbl-cap: "Óbitos totais e óbitos com menção a diabetes mellitus, Sergipe, 2015 a 2024"
+kable(tabela_serie(serie_sim, "Óbitos", "Óbitos com menção a diabetes"), align = "crrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+```{r}
+#| label: fig-sim
+#| fig-cap: "Proporção de óbitos com menção a diabetes mellitus no total de óbitos, Sergipe, 2015 a 2024"
+grafico_serie(serie_sim, cor_sim)
+```
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+Entre 2015 e 2019, a proporção de óbitos com menção ao diabetes variou `r faixa(serie_sim, 2015:2019)`. No triênio de 2020 a 2022, elevou-se e variou `r faixa(serie_sim, 2020:2022)`, tendo atingido o máximo da série em `r ano_max(serie_sim)` (`r valor(serie_sim, ano_max(serie_sim))`). Em 2023 e 2024, a proporção reduziu-se para `r valor(serie_sim, 2023)` e `r valor(serie_sim, 2024)`, respectivamente, patamar ainda superior à maior parte dos anos anteriores à pandemia.
+
+A coincidência temporal entre a elevação e a pandemia de COVID-19 (*coronavirus disease 2019*) é compatível com a hipótese de que o diabetes tenha sido registrado com maior frequência como comorbidade nas declarações de óbito desse período. Essa interpretação, contudo, requer verificação, uma vez que não se realizou o cruzamento dos registros com os códigos de causa de óbito específicos da COVID-19.
+
+## Mortalidade por município de residência
+
+Os óbitos foram agrupados segundo o município de residência informado na declaração de óbito, identificado pela tabela de municípios distribuída pelo DATASUS com os arquivos do SIM (Brasil, [2026a]). Para cada um dos `r nrow(mun)` municípios de Sergipe, calcularam-se o número de óbitos com menção ao diabetes e a sua proporção sobre o total de óbitos de residentes, segundo os dois critérios de identificação. A taxa de mortalidade por 100 mil habitantes não integra esta versão, pois depende das estimativas populacionais municipais, a serem incorporadas na etapa seguinte da pesquisa. Os `r fmt_int(mun_ignorado$OBITOS_TOTAL)` óbitos com município de residência ignorado, nenhum deles com menção ao diabetes, foram excluídos da comparação entre municípios.
+
+Os óbitos com menção ao diabetes distribuíram-se por todos os municípios do estado. Aracaju concentrou `r fmt_int(aracaju$OBITOS_DIABETES_QUALQUER)` casos, o equivalente a `r fmt_pct(100 * aracaju$OBITOS_DIABETES_QUALQUER / sum(mun$OBITOS_DIABETES_QUALQUER))` do total estadual, concentração que acompanha o tamanho de sua população e, por essa razão, não indica, por si só, maior ocorrência relativa. O @map-municipios apresenta a proporção de óbitos com menção ao diabetes em cada município no período de 2015 a 2024.
+
+::: {#map-municipios}
+```{r}
+#| fig-width: 6
+#| fig-height: 6.2
+malha <- sf::st_read(file.path(raiz, "dicionarios", "malha", "sergipe_municipios_ibge.geojson"), quiet = TRUE)
+mapa <- dplyr::left_join(malha, mun, by = c("codarea" = "COD_IBGE"))
+stopifnot(!anyNA(mapa$PROP_DIABETES_QUALQUER))
+ggplot(mapa) +
+  geom_sf(aes(fill = PROP_DIABETES_QUALQUER), color = "#fcfcfb", linewidth = 0.25) +
+  scale_fill_gradient(low = "#cde2fb", high = "#0d366b",
+                      labels = label_number(accuracy = 1, decimal.mark = ",", suffix = "%"),
+                      name = "Proporção") +
+  theme_void(base_size = 11) +
+  theme(legend.position = "right",
+        legend.title = element_text(color = "#52514e", size = 10),
+        legend.text = element_text(color = "#52514e"))
+```
+
+Proporção de óbitos com menção a diabetes mellitus no total de óbitos, por município de residência, Sergipe, 2015 a 2024
+:::
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]) e malha municipal do IBGE ([2026]).
+
+A proporção variou `r paste0('de ', fmt_pct(mun_min$PROP_DIABETES_QUALQUER), ', em ', mun_min$MUNICIPIO, ', a ', fmt_pct(mun_max$PROP_DIABETES_QUALQUER), ', em ', mun_max$MUNICIPIO)`, para uma proporção estadual de `r fmt_pct(prop_estado)`. A @tbl-mun-maiores e a @tbl-mun-menores apresentam os dez municípios com maior e os dez com menor proporção; a relação completa consta do Apêndice B.
+
+```{r}
+#| label: tbl-mun-maiores
+#| tbl-cap: "Municípios com as dez maiores proporções de óbitos com menção a diabetes mellitus, por critério de identificação, Sergipe, 2015 a 2024"
+#| tbl-colwidths: [30, 10, 15, 15, 15, 15]
+kable(tabela_municipios(mun %>% arrange(desc(PROP_DIABETES_QUALQUER)) %>% head(10)), align = "lrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+```{r}
+#| label: tbl-mun-menores
+#| tbl-cap: "Municípios com as dez menores proporções de óbitos com menção a diabetes mellitus, por critério de identificação, Sergipe, 2015 a 2024"
+#| tbl-colwidths: [30, 10, 15, 15, 15, 15]
+kable(tabela_municipios(mun %>% arrange(PROP_DIABETES_QUALQUER) %>% head(10)), align = "lrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+As maiores proporções concentram-se em municípios com pequeno número de óbitos no período, como Amparo de São Francisco, General Maynard e Canhoba, nos quais poucos casos alteram de modo expressivo o resultado. Entre as menores proporções, por outro lado, figuram também municípios com mais de mil óbitos no período, como Poço Redondo, Poço Verde, Canindé de São Francisco e Porto da Folha, o que reduz a possibilidade de o resultado decorrer apenas de flutuação aleatória. Para considerar essa instabilidade, calculou-se o intervalo de confiança de 95% de Wilson para a proporção de cada município: em `r sum(mun$POSICAO_ESTADO == "acima")` municípios o intervalo situa-se inteiramente acima da proporção estadual, em `r sum(mun$POSICAO_ESTADO == "abaixo")` inteiramente abaixo e, nos `r sum(mun$POSICAO_ESTADO == "sem diferença")` restantes, contém o valor estadual.
+
+A inspeção do @map-municipios sugere um padrão espacial, com proporções mais elevadas no leste do estado, sobretudo na região do baixo São Francisco e no entorno de Aracaju, e mais baixas no sertão, a noroeste. Esse padrão não foi testado por métodos de estatística espacial e pode refletir, entre outros fatores não avaliados neste estudo, diferenças na estrutura etária da população e na qualidade do preenchimento das causas nas declarações de óbito. A comparação entre municípios por meio de taxas por habitante, inclusive padronizadas por idade, depende da integração das estimativas populacionais prevista para a etapa seguinte.
+
+## Internações hospitalares
+
+No mesmo período, registraram-se no SIH/SUS `r fmt_int(nrow(sih))` internações realizadas em estabelecimentos de Sergipe, das quais `r fmt_int(nrow(sih_diabetes))` apresentaram menção ao diabetes mellitus em algum dos campos de diagnóstico. A @tbl-sih e o @fig-sih apresentam a série anual.
+
+```{r}
+#| label: tbl-sih
+#| tbl-cap: "Internações totais e internações com menção a diabetes mellitus, Sergipe, 2015 a 2024"
+kable(tabela_serie(serie_sih, "Internações", "Internações com menção a diabetes"), align = "crrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+```{r}
+#| label: fig-sih
+#| fig-cap: "Proporção de internações com menção a diabetes mellitus no total de internações, Sergipe, 2015 a 2024"
+grafico_serie(serie_sih, cor_sih)
+```
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+O comportamento dessa série difere do observado na mortalidade. Entre 2015 e 2019, a proporção variou `r faixa(serie_sih, 2015:2019)`. Em `r ano_max(serie_sih)`, alcançou o valor máximo da série (`r valor(serie_sih, ano_max(serie_sih))`) e, nos anos seguintes, decresceu de forma contínua até `r valor(serie_sih, 2023)` em 2023, valor inferior ao mínimo do período anterior à pandemia. Em 2024, a proporção voltou a elevar-se, atingindo `r valor(serie_sih, 2024)`.
+
+Duas hipóteses, não testadas neste estudo, podem contribuir para explicar esse padrão. A elevação de 2020 pode estar associada à maior gravidade dos quadros de pacientes com diabetes no início da pandemia, enquanto a redução subsequente pode refletir o represamento de internações eletivas no período, com efeito proporcionalmente maior sobre as internações relacionadas ao diabetes.
+
+## Internações por município de residência
+
+As internações foram agrupadas segundo o município de residência do paciente registrado na AIH, identificado pela mesma tabela de municípios empregada na análise da mortalidade, e, para cada município, calcularam-se o número de internações com menção ao diabetes e a sua proporção sobre o total de internações de residentes, segundo os dois critérios de identificação. Como a base reúne apenas as internações realizadas em estabelecimentos de Sergipe, excluíram-se da comparação as `r fmt_int(nao_residentes$internacoes)` internações de residentes de outros estados, das quais `r fmt_int(nao_residentes$diabetes_qualquer)` com menção ao diabetes. Em sentido inverso, não constam da base as internações de residentes de Sergipe realizadas em outros estados, o que pode reduzir as contagens dos municípios cujos moradores recorrem a serviços de estados vizinhos. Cabe observar, ainda, que o SIH/SUS registra apenas as internações financiadas pelo SUS.
+
+A unidade de análise é a internação, e não o paciente. As `r fmt_int(nrow(sih_diab_res))` internações com menção ao diabetes de residentes de Sergipe correspondem a `r fmt_int(pacientes_diab)` pacientes distintos, segundo a chave aproximada composta de data de nascimento, sexo e município de residência, de modo que parte dos pacientes foi internada mais de uma vez no período. Assim como na mortalidade, a taxa por 100 mil habitantes depende das estimativas populacionais previstas para a etapa seguinte da pesquisa.
+
+Aracaju concentrou `r fmt_int(aracaju_int$INTERNACOES_DIABETES_QUALQUER)` internações com menção ao diabetes, o equivalente a `r fmt_pct(100 * aracaju_int$INTERNACOES_DIABETES_QUALQUER / sum(int_mun$INTERNACOES_DIABETES_QUALQUER))` do total estadual, participação inferior à que o município detém no conjunto das internações de residentes (`r fmt_pct(100 * aracaju_int$INTERNACOES_TOTAL / sum(int_mun$INTERNACOES_TOTAL))`). O @map-internacoes apresenta a proporção de internações com menção ao diabetes em cada município no período de 2015 a 2024.
+
+::: {#map-internacoes}
+```{r}
+#| fig-width: 6
+#| fig-height: 6.2
+mapa_int <- dplyr::left_join(malha, int_mun, by = c("codarea" = "COD_IBGE"))
+stopifnot(!anyNA(mapa_int$PROP_DIABETES_QUALQUER))
+ggplot(mapa_int) +
+  geom_sf(aes(fill = PROP_DIABETES_QUALQUER), color = "#fcfcfb", linewidth = 0.25) +
+  scale_fill_gradient(low = "#cde2fb", high = "#0d366b", trans = "log10",
+                      breaks = c(0.5, 1, 2, 4),
+                      labels = label_number(accuracy = 0.1, decimal.mark = ",", suffix = "%"),
+                      name = "Proporção\n(escala log.)") +
+  theme_void(base_size = 11) +
+  theme(legend.position = "right",
+        legend.title = element_text(color = "#52514e", size = 10),
+        legend.text = element_text(color = "#52514e"))
+```
+
+Proporção de internações com menção a diabetes mellitus no total de internações, por município de residência, Sergipe, 2015 a 2024
+:::
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]) e malha municipal do IBGE ([2026]).
+
+Em razão da amplitude dos valores, a escala de cores do @map-internacoes é logarítmica. A proporção variou `r paste0('de ', fmt_pct(int_min$PROP_DIABETES_QUALQUER, 2), ', em ', int_min$MUNICIPIO, ', a ', fmt_pct(int_max$PROP_DIABETES_QUALQUER, 2), ', em ', int_max$MUNICIPIO)`, para uma proporção estadual de `r fmt_pct(prop_estado_int, 2)`. A @tbl-int-maiores e a @tbl-int-menores apresentam os dez municípios com maior e os dez com menor proporção; a relação completa consta do Apêndice C.
+
+```{r}
+#| label: tbl-int-maiores
+#| tbl-cap: "Municípios com as dez maiores proporções de internações com menção a diabetes mellitus, por critério de identificação, Sergipe, 2015 a 2024"
+#| tbl-colwidths: [28, 12, 15, 15, 15, 15]
+kable(tabela_internacoes(int_mun %>% arrange(desc(PROP_DIABETES_QUALQUER)) %>% head(10)), align = "lrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+```{r}
+#| label: tbl-int-menores
+#| tbl-cap: "Municípios com as dez menores proporções de internações com menção a diabetes mellitus, por critério de identificação, Sergipe, 2015 a 2024"
+#| tbl-colwidths: [28, 12, 15, 15, 15, 15]
+kable(tabela_internacoes(int_mun %>% arrange(PROP_DIABETES_QUALQUER) %>% head(10)), align = "lrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+O valor de `r int_max$MUNICIPIO` destoa dos demais e manteve-se elevado em todos os anos da série, entre `r fmt_pct(min(anual_max$PROP_DIABETES_QUALQUER), 2)` e `r fmt_pct(max(anual_max$PROP_DIABETES_QUALQUER), 2)`. Das `r fmt_int(nrow(diab_max))` internações com menção ao diabetes de seus residentes, `r fmt_pct(pct_estab_max)` ocorreram em um único estabelecimento`r if (estab_max_local) " do próprio município" else ""`, e `r fmt_pct(pct_e14_max)` tiveram como diagnóstico principal o diabetes mellitus não especificado (códigos E14.8 e E14.9). Padrão semelhante, de concentração das internações em um estabelecimento local e de predomínio do código E14.8, observa-se em Riachuelo, cujo hospital também atende a maior parte das internações com menção ao diabetes de residentes de Santa Rosa de Lima. Esses resultados sugerem que, nesses municípios, a proporção reflita, ao menos em parte, a oferta de leitos e as práticas de internação e de codificação dos estabelecimentos locais, e não apenas diferenças na carga da doença, hipótese cuja verificação exigiria o exame dos procedimentos realizados e do perfil dos pacientes.
+
+O intervalo de confiança de 95% de Wilson situa-se inteiramente acima da proporção estadual em `r sum(int_mun$POSICAO_ESTADO == "acima")` municípios, inteiramente abaixo em `r sum(int_mun$POSICAO_ESTADO == "abaixo")` e contém o valor estadual nos `r sum(int_mun$POSICAO_ESTADO == "sem diferença")` restantes. O número de municípios que diferem do estado é maior que na mortalidade porque o volume de internações, superior ao de óbitos, produz intervalos mais estreitos.
+
+A inspeção do @map-internacoes sugere proporções mais elevadas na região do baixo São Francisco e no sul do estado e mais baixas no sertão e no agreste central, padrão que, assim como o da mortalidade, não foi testado por métodos de estatística espacial. Entre os municípios, a proporção de internações e a de óbitos com menção ao diabetes apresentaram coeficiente de correlação de postos de Spearman de `r formatC(cor_mun, format = "f", digits = 2, decimal.mark = ",")`, o que indica associação positiva, porém fraca a moderada: os dois indicadores não ordenam os municípios da mesma forma e, portanto, não devem ser empregados como substitutos um do outro.
+
+## Efeito do critério de identificação
+
+A escolha dos campos utilizados para identificar os casos altera de modo distinto as contagens nos dois sistemas, conforme a @tbl-criterio-sim e a @tbl-criterio-sih.
+
+```{r}
+#| label: tbl-criterio-sim
+#| tbl-cap: "Óbitos com menção a diabetes mellitus segundo o critério de identificação e proporção em relação ao critério mais amplo, Sergipe, 2015 a 2024"
+kable(data.frame(
+  `Critério` = c("Causa básica", "Causa básica ou parte I", "Qualquer menção (inclui parte II)"),
+  `Óbitos` = fmt_int(c(sim_cb, sim_p1, sim_q)),
+  `Proporção` = fmt_pct(c(sim_cb, sim_p1, sim_q) / sim_q * 100),
+  check.names = FALSE
+), align = "lrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+```{r}
+#| label: tbl-criterio-sih
+#| tbl-cap: "Internações com menção a diabetes mellitus segundo o critério de identificação e proporção em relação ao critério mais amplo, Sergipe, 2015 a 2024"
+kable(data.frame(
+  `Critério` = c("Diagnóstico principal", "Qualquer menção (inclui diagnósticos secundários)"),
+  `Internações` = fmt_int(c(sih_dp, sih_q)),
+  `Proporção` = fmt_pct(c(sih_dp, sih_q) / sih_q * 100),
+  check.names = FALSE
+), align = "lrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+No SIM, a restrição à causa básica identifica `r fmt_pct(sim_cb / sim_q * 100)` dos óbitos com qualquer menção ao diabetes; a inclusão das linhas da parte I eleva essa proporção para `r fmt_pct(sim_p1 / sim_q * 100)`, e os demais casos decorrem exclusivamente da parte II da declaração. No SIH/SUS, por sua vez, o diagnóstico principal identifica `r fmt_pct(sih_dp / sih_q * 100)` dos casos, de modo que a inclusão dos diagnósticos secundários altera pouco a contagem. Desse modo, a definição do critério constitui decisão metodológica de impacto considerável sobre as estimativas de mortalidade e de impacto reduzido sobre as de internação.
+
+## Conclusões
+
+Os resultados indicam que o diabetes mellitus foi mencionado em `r fmt_pct(sim_q / nrow(sim) * 100)` dos óbitos de residentes em Sergipe entre 2015 e 2024, com proporção anual `r faixa(serie_sim, 2015:2024)`, e em `r fmt_pct(sih_q / nrow(sih) * 100)` das internações realizadas no estado, com proporção anual `r faixa(serie_sih, 2015:2024)`. Durante a pandemia de COVID-19, as duas séries apresentaram comportamentos distintos: a proporção de óbitos permaneceu elevada ao longo de 2020 a 2022, ao passo que a proporção de internações atingiu o máximo em 2020 e decresceu nos anos seguintes. As hipóteses formuladas para esses padrões dependem de análises complementares para serem confirmadas. No recorte municipal, a proporção de óbitos com menção ao diabetes variou `r paste0('de ', fmt_pct(mun_min$PROP_DIABETES_QUALQUER), ' a ', fmt_pct(mun_max$PROP_DIABETES_QUALQUER))` entre os municípios de residência, com `r sum(mun$POSICAO_ESTADO != 'sem diferença')` deles apresentando diferença em relação à proporção estadual segundo o intervalo de confiança de 95%. Nas internações de residentes, a proporção municipal variou `r paste0('de ', fmt_pct(int_min$PROP_DIABETES_QUALQUER, 2), ' a ', fmt_pct(int_max$PROP_DIABETES_QUALQUER, 2))`, com os valores mais elevados associados à concentração das internações em estabelecimentos locais, e apresentou correlação apenas fraca a moderada com a proporção de óbitos.
+
+Verificou-se, ainda, que a magnitude estimada da mortalidade associada ao diabetes depende fortemente do critério de identificação. Para a etapa seguinte da pesquisa, permanecem pendentes de definição as seguintes decisões metodológicas:
+
+a\) o critério de identificação dos óbitos, entre a causa básica e a menção em qualquer campo da declaração de óbito;\
+b\) a unidade de análise do SIH/SUS, entre a internação e o paciente, este último aproximado por chave composta de data de nascimento, sexo e município de residência, na ausência de identificador individual nos dados públicos.
+
+As bases consolidadas contêm as colunas necessárias para sustentar qualquer das alternativas, sem necessidade de nova coleta.
+
+## REFERÊNCIAS {.unnumbered style="text-align: center;"}
+
+::: {style="text-align: left;"}
+BRASIL. Ministério da Saúde. Departamento de Informação e Informática do SUS. **Sistema de Informações sobre Mortalidade (SIM)**: declarações de óbito, Sergipe, 2015 a 2024. Brasília, DF: DATASUS, [2026a]. Disponível em: ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/CID10/DORES/. Acesso em: 10 dez. 2026.
+
+BRASIL. Ministério da Saúde. Departamento de Informação e Informática do SUS. **Sistema de Informações Hospitalares do SUS (SIH/SUS)**: autorizações de internação hospitalar reduzidas, Sergipe, 2015 a 2024. Brasília, DF: DATASUS, [2026b]. Disponível em: ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/. Acesso em: 10 dez. 2026.
+
+INSTITUTO BRASILEIRO DE GEOGRAFIA E ESTATÍSTICA. **API de malhas geográficas**: versão 3. Rio de Janeiro: IBGE, [2026]. Disponível em: https://servicodados.ibge.gov.br/api/docs/malhas?versao=3. Acesso em: 2 nov. 2026.
+
+SALDANHA, Raphael. **S3 DataSUS FTP mirror**. [*S. l.*], [2026]. Disponível em: https://rfsaldanha.github.io/data-projects/s3-datasus-ftp-mirror.html. Acesso em: 10 dez. 2026.
+
+R CORE TEAM. **R**: a language and environment for statistical computing. Vienna: R Foundation for Statistical Computing, 2026. Disponível em: https://www.R-project.org/. Acesso em: 7 out. 2026.
+:::
+
+## APÊNDICE A – COLUNAS MANTIDAS COM VALORES AUSENTES {.unnumbered style="text-align: center;"}
+
+As tabelas a seguir relacionam as colunas mantidas nas bases de análise que apresentam valores ausentes. Nos campos de causa do óbito e de diagnóstico secundário, a ausência indica, em geral, que a linha correspondente da declaração de óbito ou o diagnóstico adicional não foi registrado, e não falha de preenchimento.
+
+```{r descricao-colunas}
+# Descricao das colunas (dicionarios oficiais do DATASUS, complementados
+# pelas verificacoes do projeto). Colunas fora desta lista recorrem ao
+# data_dictionary.csv da edicao publica.
+descricao_colunas <- c(
+  # SIM
+  LINHAD = "Parte I da declaração de óbito, linha D (causa básica informada pelo médico)",
+  CAUSA_ASSOCIADA_2 = "Derivada: segundo código CID-10 da parte II (LINHAII)",
+  COMUNSVOIM = "Município do Serviço de Verificação de Óbito (SVO) ou do Instituto Médico Legal (IML)",
+  DTINVESTIG = "Data da investigação do óbito",
+  FONTEINV = "Fonte da investigação (comitê, visita domiciliar, prontuário, entre outras)",
+  CRM = "Registro no Conselho Regional de Medicina do médico atestante (existe apenas de 2015 a 2018)",
+  SERIESCFAL = "Última série escolar concluída pelo falecido",
+  LINHAII = "Parte II da declaração de óbito (causas contribuintes, CID-10)",
+  CAUSA_ASSOCIADA_1 = "Derivada: primeiro código CID-10 da parte II (LINHAII)",
+  LINHAC = "Parte I da declaração de óbito, linha C (causa antecedente)",
+  CODESTAB = "Estabelecimento de saúde onde ocorreu o óbito (código CNES)",
+  TPPOS = "Indica se o óbito foi investigado (S/N)",
+  NECROPSIA = "Indica se houve necropsia",
+  ASSISTMED = "Indica se houve assistência médica durante a doença que causou a morte",
+  LINHAB = "Parte I da declaração de óbito, linha B (causa antecedente)",
+  OCUP = "Ocupação habitual do falecido (CBO 2002)",
+  ESC2010 = "Escolaridade do falecido, nível (formulário de 2010)",
+  ESCFALAGR1 = "Escolaridade do falecido, agregada (formulário de 2010)",
+  ESC = "Escolaridade do falecido, em anos de estudo",
+  ATESTANTE = "Condição do médico atestante (assistente, substituto, IML, SVO, outro)",
+  ESTCIV = "Situação conjugal",
+  LINHAA = "Parte I da declaração de óbito, linha A (causa terminal)",
+  CODMUNNATU = "Município de naturalidade (código IBGE)",
+  NATURAL = "Naturalidade (código de país ou unidade da federação)",
+  DTATESTADO = "Data de assinatura do atestado",
+  RACACOR = "Raça/cor",
+  HORAOBITO = "Horário do óbito",
+  DTCADASTRO = "Data do cadastro do óbito no sistema",
+  DTNASC = "Data de nascimento",
+  VERSAOSCB = "Versão do seletor de causa básica",
+  IDADE_ANOS = "Derivada: idade em anos completos (ausente quando a idade é ignorada)",
+  DTRECEBIM = "Data do recebimento",
+  CAUSABAS_O = "Causa básica antes da resseleção automática",
+  STCODIFICA = "Status de instalação codificadora (S/N)",
+  # SIH
+  DIAGSEC1 = "Diagnóstico secundário 1 (CID-10)",
+  DIAGSEC2 = "Diagnóstico secundário 2 (CID-10)",
+  DIAGSEC3 = "Diagnóstico secundário 3 (CID-10)",
+  DIAGSEC4 = "Diagnóstico secundário 4 (CID-10)",
+  DIAGSEC5 = "Diagnóstico secundário 5 (CID-10)",
+  DIAGSEC6 = "Diagnóstico secundário 6 (CID-10)",
+  DIAGSEC7 = "Diagnóstico secundário 7 (CID-10)",
+  CNPJ_MANT = "CNPJ da mantenedora (preenchido quando falta o CNPJ do estabelecimento)",
+  CGC_HOSP = "CNPJ do estabelecimento"
+)
+
+dicionario_publico <- file.path(raiz, "kaggle", "dataset", "data_dictionary.csv")
+if (file.exists(dicionario_publico)) {
+  dic <- read.csv(dicionario_publico, encoding = "UTF-8")
+  descricao_reserva <- setNames(dic$description_pt, dic$column)
+} else {
+  descricao_reserva <- character(0)
+}
+
+fmt_pct_na <- function(p) {
+  ifelse(p < 0.01, "< 0,01%",
+         ifelse(p > 99.99, "> 99,99%", fmt_pct(p, 2)))
+}
+
+tabela_colunas_na <- function(df) {
+  p <- pct_na_colunas(df)
+  p <- sort(p[p > 0], decreasing = TRUE)
+  descricao <- unname(descricao_colunas[names(p)])
+  faltando <- is.na(descricao)
+  descricao[faltando] <- unname(descricao_reserva[names(p)[faltando]])
+  descricao[is.na(descricao)] <- "Não identificado"
+  data.frame(Coluna = paste0("`", names(p), "`"),
+             `Valores ausentes` = fmt_pct_na(p),
+             `O que representa` = descricao,
+             check.names = FALSE, row.names = NULL)
+}
+```
+
+```{r}
+#| label: tbl-na-sim
+#| tbl-colwidths: [30, 15, 55]
+#| tbl-cap: "Colunas mantidas na base de óbitos (SIM) com valores ausentes, Sergipe, 2015 a 2024"
+kable(tabela_colunas_na(sim), align = "lrl")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+```{r}
+#| label: tbl-na-sih
+#| tbl-colwidths: [30, 15, 55]
+#| tbl-cap: "Colunas mantidas na base de internações (SIH/SUS) com valores ausentes, Sergipe, 2015 a 2024"
+kable(tabela_colunas_na(sih), align = "lrl")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+## APÊNDICE B – ÓBITOS POR MUNICÍPIO DE RESIDÊNCIA {.unnumbered style="text-align: center;"}
+
+A tabela a seguir relaciona, em ordem alfabética, os óbitos de residentes em cada município de Sergipe no período de 2015 a 2024, com a quantidade e a proporção de óbitos com menção ao diabetes mellitus segundo os dois critérios de identificação. Os dados por município e ano encontram-se no arquivo `SIM_diabetes_municipio_ano_2015_2024.csv`.
+
+```{r}
+#| label: tbl-municipios-completa
+#| tbl-cap: "Óbitos totais e óbitos com menção a diabetes mellitus, por critério de identificação e município de residência, Sergipe, 2015 a 2024"
+#| tbl-colwidths: [30, 10, 15, 15, 15, 15]
+kable(tabela_municipios(mun %>% arrange(MUNICIPIO)), align = "lrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+## APÊNDICE C – INTERNAÇÕES POR MUNICÍPIO DE RESIDÊNCIA {.unnumbered style="text-align: center;"}
+
+A tabela a seguir relaciona, em ordem alfabética, as internações de residentes em cada município de Sergipe realizadas em estabelecimentos do estado no período de 2015 a 2024, com a quantidade e a proporção de internações com menção ao diabetes mellitus segundo os dois critérios de identificação. Os dados por município e ano encontram-se no arquivo `SIH_diabetes_municipio_ano_2015_2024.csv`.
+
+```{r}
+#| label: tbl-internacoes-completa
+#| tbl-cap: "Internações totais e internações com menção a diabetes mellitus, por critério de identificação e município de residência, Sergipe, 2015 a 2024"
+#| tbl-colwidths: [28, 12, 15, 15, 15, 15]
+kable(tabela_internacoes(int_mun %>% arrange(MUNICIPIO)), align = "lrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
