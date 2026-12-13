@@ -1,0 +1,625 @@
+---
+title: "Diabetes mellitus no Brasil: mortalidade e internações hospitalares, 2015 a 2024"
+subtitle: "Resultados e conclusões a partir do SIM e do SIH/SUS"
+author: "Arthur Teixeira Lima de Santana"
+date: today
+date-format: "DD/MM/YYYY"
+lang: pt
+format:
+  html:
+    toc: true
+    toc-title: "Sumário"
+    number-sections: true
+    embed-resources: true
+    theme: flatly
+    code-fold: true
+    code-summary: "Mostrar código"
+    fig-width: 8
+    fig-height: 4.2
+  typst:
+    toc: true
+    toc-title: "SUMÁRIO"
+    number-sections: true
+    papersize: a4
+    fontsize: 12pt
+    margin:
+      top: 3cm
+      left: 3cm
+      bottom: 2cm
+      right: 2cm
+    echo: false
+    include-in-header:
+      text: |
+        #set figure.caption(separator: [ – ])
+        #show figure: set block(breakable: true)
+        #show table: set text(size: 10pt, hyphenate: false)
+        #show table: set par(justify: false)
+    fig-width: 7
+    fig-height: 3.6
+fig-cap-location: top
+tbl-cap-location: top
+crossref:
+  fig-title: "Gráfico"
+  fig-prefix: "Gráfico"
+  tbl-title: "Tabela"
+  tbl-prefix: "Tabela"
+  title-delim: "\u00a0–"
+  custom:
+    - kind: float
+      key: map
+      reference-prefix: Mapa
+      caption-prefix: Mapa
+      caption-location: top
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r setup}
+#| include: false
+
+library(arrow)
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(knitr)
+
+# Raiz da parte nacional do projeto. Ajustar aqui caso a pasta seja movida.
+raiz <- Sys.getenv("COLETA_DIABETES_BRASIL_ROOT", unset = "C:/ColetaDiabetes/brasil")
+agregados <- file.path(raiz, "dados", "agregados")
+
+# Formatação numérica no padrão brasileiro (vírgula decimal, ponto de milhar)
+fmt_int <- function(x) format(x, big.mark = ".", decimal.mark = ",", scientific = FALSE, trim = TRUE)
+fmt_pct <- function(x, d = 1) paste0(formatC(x, format = "f", digits = d, big.mark = ".", decimal.mark = ","), "%")
+fmt_num <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+ano_elaboracao <- format(Sys.Date(), "%Y")
+
+# ---------------------------------------------------------------------------
+# Agregados gerados por scripts/agregacao_brasil.R (municipio e UF de residencia)
+# ---------------------------------------------------------------------------
+sim_mun_ano <- read_parquet(file.path(agregados, "SIM_diabetes_municipio_ano_2015_2024.parquet"))
+sih_mun_ano <- read_parquet(file.path(agregados, "SIH_diabetes_municipio_ano_2015_2024.parquet"))
+sim_uf_ano  <- read_parquet(file.path(agregados, "SIM_diabetes_uf_ano_2015_2024.parquet")) %>% filter(UF_COD != "00")
+sih_uf_ano  <- read_parquet(file.path(agregados, "SIH_diabetes_uf_ano_2015_2024.parquet")) %>% filter(UF_COD != "00")
+
+# Séries anuais nacionais
+serie <- function(df, total, diab, diab2) {
+  df %>% group_by(ano = ANO) %>%
+    summarise(total = sum(.data[[total]]), diabetes = sum(.data[[diab]]),
+              restrito = sum(.data[[diab2]]), .groups = "drop") %>%
+    mutate(pct = diabetes / total * 100, pct_restrito = restrito / total * 100)
+}
+serie_sim <- serie(sim_uf_ano, "OBITOS_TOTAL", "OBITOS_DIABETES_QUALQUER", "OBITOS_DIABETES_CAUSA_BASICA")
+serie_sih <- serie(sih_uf_ano, "INTERNACOES_TOTAL", "INTERNACOES_DIABETES_QUALQUER", "INTERNACOES_DIABETES_DIAG_PRINC")
+
+n_sim <- sum(serie_sim$total);  q_sim <- sum(serie_sim$diabetes);  cb_sim <- sum(serie_sim$restrito)
+n_sih <- sum(serie_sih$total);  q_sih <- sum(serie_sih$diabetes);  dp_sih <- sum(serie_sih$restrito)
+
+faixa <- function(serie, anos, col = "pct", d = 1) {
+  v <- round(serie[[col]][serie$ano %in% anos], d)
+  paste0("de ", fmt_pct(min(v), d), " a ", fmt_pct(max(v), d))
+}
+valor <- function(serie, a, col = "pct", d = 1) fmt_pct(serie[[col]][serie$ano == a], d)
+ano_max <- function(serie, col = "pct") serie$ano[which.max(serie[[col]])]
+
+# Intervalo de confiança de 95% de Wilson
+ic_wilson <- function(x, n, z = 1.96) {
+  p <- x / n
+  centro <- (p + z^2 / (2 * n)) / (1 + z^2 / n)
+  meia <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / (1 + z^2 / n)
+  list(inf = 100 * (centro - meia), sup = 100 * (centro + meia))
+}
+posicao <- function(x, n, ref) {
+  ic <- ic_wilson(x, n)
+  case_when(ic$inf > ref ~ "acima", ic$sup < ref ~ "abaixo", TRUE ~ "sem diferença")
+}
+
+# Período inteiro por UF e por região de residência
+periodo_uf <- function(df) {
+  df %>% group_by(UF_COD, UF, REGIAO) %>%
+    summarise(across(matches("_(TOTAL|DIABETES_.*)$"), sum), .groups = "drop") %>%
+    mutate(across(matches("_DIABETES_"), ~ .x / pick(matches("_TOTAL$"))[[1]] * 100, .names = "PROP_{.col}"))
+}
+sim_uf <- periodo_uf(sim_uf_ano %>% select(-starts_with("PROP_")))
+sih_uf <- periodo_uf(sih_uf_ano %>% select(-starts_with("PROP_")))
+sim_uf$POSICAO <- posicao(sim_uf$OBITOS_DIABETES_QUALQUER, sim_uf$OBITOS_TOTAL, q_sim / n_sim * 100)
+
+regiao <- function(df, total, q, r) {
+  df %>% group_by(REGIAO) %>%
+    summarise(total = sum(.data[[total]]), q = sum(.data[[q]]), r = sum(.data[[r]]), .groups = "drop") %>%
+    mutate(pq = q / total * 100, pr = r / total * 100)
+}
+sim_reg <- regiao(sim_uf, "OBITOS_TOTAL", "OBITOS_DIABETES_QUALQUER", "OBITOS_DIABETES_CAUSA_BASICA")
+sih_reg <- regiao(sih_uf, "INTERNACOES_TOTAL", "INTERNACOES_DIABETES_QUALQUER", "INTERNACOES_DIABETES_DIAG_PRINC")
+
+# Período inteiro por município de residência (exclui códigos ignorados)
+sim_mun <- sim_mun_ano %>% filter(!IGNORADO) %>%
+  group_by(CODMUN, COD_IBGE, MUNICIPIO, UF, REGIAO) %>%
+  summarise(across(c(OBITOS_TOTAL, OBITOS_DIABETES_QUALQUER, OBITOS_DIABETES_CAUSA_BASICA), sum), .groups = "drop") %>%
+  filter(OBITOS_TOTAL > 0) %>%
+  mutate(PROP_Q = OBITOS_DIABETES_QUALQUER / OBITOS_TOTAL * 100,
+         PROP_CB = OBITOS_DIABETES_CAUSA_BASICA / OBITOS_TOTAL * 100,
+         POSICAO = posicao(OBITOS_DIABETES_QUALQUER, OBITOS_TOTAL, q_sim / n_sim * 100))
+sih_mun <- sih_mun_ano %>% filter(!IGNORADO) %>%
+  group_by(CODMUN, COD_IBGE, MUNICIPIO, UF, REGIAO) %>%
+  summarise(across(c(INTERNACOES_TOTAL, INTERNACOES_DIABETES_QUALQUER, INTERNACOES_DIABETES_DIAG_PRINC), sum), .groups = "drop") %>%
+  filter(INTERNACOES_TOTAL > 0) %>%
+  mutate(PROP_Q = INTERNACOES_DIABETES_QUALQUER / INTERNACOES_TOTAL * 100,
+         PROP_DP = INTERNACOES_DIABETES_DIAG_PRINC / INTERNACOES_TOTAL * 100,
+         POSICAO = posicao(INTERNACOES_DIABETES_DIAG_PRINC, INTERNACOES_TOTAL, dp_sih / n_sih * 100))
+sim_ignorado <- sum(sim_mun_ano$OBITOS_TOTAL[sim_mun_ano$IGNORADO])
+
+# Municípios com pelo menos 1.000 óbitos no período, para as tabelas de extremos
+LIMIAR <- 1000
+sim_mun_grandes <- sim_mun %>% filter(OBITOS_TOTAL >= LIMIAR)
+corte <- function(df, col, decrescente) {
+  df %>% arrange(if (decrescente) desc(.data[[col]]) else .data[[col]]) %>% head(10)
+}
+p_q <- quantile(sim_mun$PROP_Q, c(0.1, 0.5, 0.9))
+
+# Correlação entre municípios: proporção de óbitos x proporção de internações
+comp <- inner_join(sim_mun_grandes, sih_mun, by = "COD_IBGE", suffix = c("_OBITO", "_INT"))
+cor_mun <- cor(comp$PROP_Q_OBITO, comp$PROP_DP, method = "spearman")
+
+# ---------------------------------------------------------------------------
+# Cálculos que exigem os registros (bases consolidadas, lidas em disco por arrow)
+# ---------------------------------------------------------------------------
+ds_sim <- open_dataset(file.path(raiz, "dados", "consolidado", "SIM"))
+ds_sih <- open_dataset(file.path(raiz, "dados", "consolidado", "SIH"))
+
+sim_p1 <- ds_sim %>% filter(DIABETES_CAUSA_BASICA | DIABETES_PARTE1_LINHAS) %>% count() %>% collect() %>% pull(n)
+
+# Diagnóstico principal x qualquer menção, por UF do estabelecimento
+sih_hosp <- ds_sih %>% filter(DIABETES_QUALQUER) %>%
+  group_by(UF_ARQUIVO) %>%
+  summarise(q = n(), dp = sum(as.integer(DIABETES_DIAG_PRINC))) %>%
+  collect() %>% mutate(razao = dp / q * 100) %>% arrange(razao)
+
+# Internações com diabetes no diagnóstico principal fora da UF de residência
+fluxo <- ds_sih %>% filter(DIABETES_DIAG_PRINC) %>%
+  mutate(UF_RES = substr(MUNIC_RES, 1, 2)) %>%
+  group_by(UF_RES, UF_ARQUIVO) %>% summarise(n = n()) %>% collect()
+cod_uf <- setNames(sim_uf$UF, sim_uf$UF_COD)
+fluxo <- fluxo %>% mutate(UF_RES = cod_uf[UF_RES]) %>% filter(!is.na(UF_RES))
+fora <- fluxo %>% group_by(UF_RES) %>%
+  summarise(total = sum(n), fora = sum(n[UF_ARQUIVO != UF_RES]), .groups = "drop") %>%
+  mutate(pct = fora / total * 100) %>% arrange(desc(pct))
+pct_fora_br <- sum(fora$fora) / sum(fora$total) * 100
+
+# Sergipe no contexto nacional
+se_sim <- sim_uf %>% filter(UF == "SE")
+se_sih <- sih_uf %>% filter(UF == "SE")
+rank_se <- rank(-sim_uf$PROP_OBITOS_DIABETES_QUALQUER)[sim_uf$UF == "SE"]
+
+# Paleta e tema dos gráficos (mesmos do relatório de Sergipe)
+cor_sim <- "#2a78d6"
+cor_sim_claro <- "#9cc3ef"
+cor_sih <- "#eb6834"
+cor_sih_claro <- "#f5b89a"
+cor_destaque <- "#f0efec"
+
+tema_relatorio <- theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank(),
+    panel.grid.major.y = element_line(color = "#e1e0d9", linewidth = 0.4),
+    axis.line.x = element_line(color = "#c3c2b7", linewidth = 0.4),
+    axis.ticks = element_blank(),
+    axis.text = element_text(color = "#52514e"),
+    axis.title = element_text(color = "#52514e", size = 10),
+    legend.position = "bottom",
+    legend.title = element_blank(),
+    legend.text = element_text(color = "#52514e", size = 9)
+  )
+
+grafico_serie <- function(serie, cor, cor_claro, rotulos) {
+  dados <- rbind(data.frame(ano = serie$ano, pct = serie$pct, criterio = rotulos[1]),
+                 data.frame(ano = serie$ano, pct = serie$pct_restrito, criterio = rotulos[2]))
+  dados$criterio <- factor(dados$criterio, levels = rotulos)
+  ggplot(dados, aes(x = ano, y = pct, color = criterio)) +
+    annotate("rect", xmin = 2019.5, xmax = 2022.5, ymin = -Inf, ymax = Inf, fill = cor_destaque) +
+    annotate("text", x = 2021, y = max(dados$pct) * 1.08, label = "pandemia de COVID-19",
+             color = "#52514e", size = 3.2) +
+    geom_line(linewidth = 1) +
+    geom_point(size = 2.3) +
+    scale_color_manual(values = setNames(c(cor, cor_claro), rotulos)) +
+    scale_x_continuous(breaks = serie$ano) +
+    scale_y_continuous(labels = label_number(accuracy = 0.1, decimal.mark = ",", suffix = "%"),
+                       limits = c(0, NA), expand = expansion(mult = c(0, 0.15))) +
+    labs(x = "Ano", y = "Proporção") +
+    tema_relatorio
+}
+
+tabela_serie <- function(serie, rotulos) {
+  out <- data.frame(serie$ano, fmt_int(serie$total), fmt_int(serie$diabetes), fmt_pct(serie$pct, 2),
+                    fmt_int(serie$restrito), fmt_pct(serie$pct_restrito, 2))
+  names(out) <- c("Ano", rotulos)
+  out
+}
+
+mapa_tema <- theme_void(base_size = 11) +
+  theme(legend.position = "right",
+        legend.title = element_text(color = "#52514e", size = 10),
+        legend.text = element_text(color = "#52514e"))
+
+malha_uf  <- sf::st_read(file.path(raiz, "dicionarios", "malha", "brasil_uf_ibge.geojson"), quiet = TRUE)
+malha_mun <- sf::st_read(file.path(raiz, "dicionarios", "malha", "brasil_municipios_ibge.geojson"), quiet = TRUE)
+```
+
+## RESUMO {.unnumbered .unlisted style="text-align: center;"}
+
+O estudo descreve a participação do diabetes mellitus na mortalidade e nas internações hospitalares no Brasil entre 2015 e 2024, nas 27 unidades da federação. Utiliza os microdados do Sistema de Informações sobre Mortalidade e do Sistema de Informações Hospitalares do Sistema Único de Saúde, abrangendo `r fmt_int(n_sim)` óbitos e `r fmt_int(n_sih)` internações, e identifica como relacionados ao diabetes os registros com menção aos códigos E10 a E14 da Classificação Internacional de Doenças. A proporção de óbitos com menção ao diabetes variou `r faixa(serie_sim, 2015:2024)` no período, com os maiores valores entre 2020 e 2022 e o máximo em `r ano_max(serie_sim)`; restrita à causa básica, a proporção variou `r faixa(serie_sim, 2015:2024, "pct_restrito")`. Entre as unidades da federação de residência, a proporção de óbitos com menção ao diabetes no período variou `r paste0("de ", fmt_pct(min(sim_uf$PROP_OBITOS_DIABETES_QUALQUER)), " a ", fmt_pct(max(sim_uf$PROP_OBITOS_DIABETES_QUALQUER)))`, com a maior proporção regional no Nordeste. Nas internações, a proporção com diabetes no diagnóstico principal reduziu-se de `r valor(serie_sih, 2015, "pct_restrito", 2)` em 2015 para `r valor(serie_sih, 2024, "pct_restrito", 2)` em 2024, tendo variado `r faixa(serie_sih, 2015:2024, "pct_restrito", 2)`. Verificou-se que o preenchimento dos diagnósticos secundários difere entre as unidades da federação: entre as internações com menção ao diabetes, a parcela em que ele constitui o diagnóstico principal variou de `r fmt_pct(min(sih_hosp$razao))` a `r fmt_pct(max(sih_hosp$razao))`, o que torna o diagnóstico principal o critério mais adequado para comparações entre estados. Conclui-se que as estimativas dependem fortemente do critério de identificação e da qualidade do registro em cada unidade da federação, e que a comparação entre territórios requer taxas padronizadas por idade, a serem calculadas na etapa seguinte da pesquisa.
+
+Palavras-chave: diabetes mellitus; mortalidade; hospitalização; sistemas de informação em saúde; Brasil.
+
+## Dados e critério de identificação
+
+Os dados provêm do Sistema de Informações sobre Mortalidade (SIM), grupo de declarações de óbito, e do Sistema de Informações Hospitalares do Sistema Único de Saúde (SIH/SUS), grupo de Autorizações de Internação Hospitalar (AIH) reduzidas, ambos disponibilizados pelo Departamento de Informação e Informática do SUS (DATASUS) (Brasil, [2026a]; Brasil, [2026b]). Foram obtidos os arquivos das 27 unidades da federação (UF), 270 do SIM, organizados por UF de residência e ano, e 3.240 do SIH/SUS, organizados por UF do estabelecimento e mês de competência, por rotina própria em Python, a partir do espelho público em HTTPS do servidor de transferência de arquivos do DATASUS (Saldanha, [2026]). O tratamento e a agregação foram executados em R (R Core Team, 2026), com as mesmas regras adotadas na consolidação de Sergipe, aplicadas arquivo a arquivo em razão do volume de dados; o tratamento nacional reproduz, célula a célula, as bases de Sergipe.
+
+Considerou-se relacionado ao diabetes mellitus todo registro com menção aos códigos E10 a E14 da Classificação Estatística Internacional de Doenças e Problemas Relacionados à Saúde, 10ª revisão (CID-10). No SIM, distinguem-se dois critérios: a causa básica do óbito e a menção em qualquer campo de causa (causa básica e partes I e II da declaração de óbito). No SIH/SUS, distinguem-se o diagnóstico principal e a menção em qualquer campo de diagnóstico (principal e nove secundários). As bases preservam a totalidade dos registros, o que permite o cálculo de proporções sobre o total de óbitos e de internações.
+
+Os óbitos e as internações foram atribuídos ao município de residência, identificado pela lista de municípios do Instituto Brasileiro de Geografia e Estatística (IBGE) (IBGE, [2026a]), complementada pela tabela de municípios distribuída pelo DATASUS para os códigos de município ignorado e de municípios extintos ou desmembrados, estes últimos atribuídos ao sucessor. Os códigos das regiões administrativas do Distrito Federal foram somados a Brasília. Excluíram-se das comparações entre municípios `r fmt_int(sim_ignorado)` óbitos com município de residência ignorado.
+
+As taxas por 100 mil habitantes e a padronização por idade não integram esta versão, pois dependem das estimativas populacionais municipais, a serem incorporadas na etapa seguinte da pesquisa. As proporções aqui apresentadas expressam a participação do diabetes no conjunto dos óbitos ou das internações e não equivalem ao risco populacional; em particular, são influenciadas pela estrutura etária e pelo perfil de causas de cada território.
+
+## Mortalidade
+
+No período de 2015 a 2024, registraram-se `r fmt_int(n_sim)` óbitos no Brasil, dos quais `r fmt_int(q_sim)` (`r fmt_pct(q_sim / n_sim * 100)`) apresentaram menção ao diabetes mellitus e `r fmt_int(cb_sim)` (`r fmt_pct(cb_sim / n_sim * 100)`) tiveram o diabetes como causa básica. A @tbl-sim e o @fig-sim apresentam a evolução anual das duas proporções.
+
+```{r}
+#| label: tbl-sim
+#| tbl-cap: "Óbitos totais e óbitos com menção a diabetes mellitus, por critério de identificação, Brasil, 2015 a 2024"
+#| tbl-colwidths: [10, 18, 18, 14, 22, 18]
+kable(tabela_serie(serie_sim, c("Óbitos", "Qualquer menção (n)", "Qualquer menção (%)",
+                                "Causa básica (n)", "Causa básica (%)")), align = "crrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+```{r}
+#| label: fig-sim
+#| fig-cap: "Proporção de óbitos com menção a diabetes mellitus no total de óbitos, por critério de identificação, Brasil, 2015 a 2024"
+grafico_serie(serie_sim, cor_sim, cor_sim_claro, c("Qualquer menção", "Causa básica"))
+```
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+Entre 2015 e 2019, a proporção de óbitos com qualquer menção ao diabetes elevou-se continuamente, de `r valor(serie_sim, 2015)` para `r valor(serie_sim, 2019)`. No triênio de 2020 a 2022, variou `r faixa(serie_sim, 2020:2022)`, com o máximo da série em `r ano_max(serie_sim)` (`r valor(serie_sim, ano_max(serie_sim))`), e, em 2023 e 2024, situou-se em `r valor(serie_sim, 2023)` e `r valor(serie_sim, 2024)`, patamar superior ao de todos os anos anteriores à pandemia. A proporção restrita à causa básica variou menos no período, `r faixa(serie_sim, 2015:2024, "pct_restrito")`, de modo que a elevação de 2020 a 2022 decorreu sobretudo da menção ao diabetes como causa associada, e não como causa básica.
+
+Esse padrão é compatível com a hipótese de que o diabetes tenha sido registrado com maior frequência como comorbidade nas declarações de óbito por COVID-19 (*coronavirus disease 2019*), já observado no relatório de Sergipe. A verificação dessa hipótese requer o cruzamento com os códigos de causa básica específicos da COVID-19, não realizado nesta versão.
+
+## Mortalidade por unidade da federação e região de residência
+
+O @map-uf e o @fig-uf apresentam a proporção de óbitos com menção ao diabetes segundo a UF de residência, e a @tbl-regiao, segundo a grande região.
+
+::: {#map-uf}
+```{r}
+#| fig-width: 6.5
+#| fig-height: 6
+mapa_uf <- left_join(malha_uf, sim_uf, by = c("codarea" = "UF_COD"))
+stopifnot(!anyNA(mapa_uf$PROP_OBITOS_DIABETES_QUALQUER))
+ggplot(mapa_uf) +
+  geom_sf(aes(fill = PROP_OBITOS_DIABETES_QUALQUER), color = "#fcfcfb", linewidth = 0.3) +
+  geom_sf_text(aes(label = UF), size = 2.4, color = "#25251f") +
+  scale_fill_gradient(low = "#cde2fb", high = "#0d366b",
+                      labels = label_number(accuracy = 1, decimal.mark = ",", suffix = "%"),
+                      name = "Proporção") +
+  mapa_tema
+```
+
+Proporção de óbitos com menção a diabetes mellitus no total de óbitos, por unidade da federação de residência, Brasil, 2015 a 2024
+:::
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]) e malha do IBGE ([2026b]).
+
+```{r}
+#| label: fig-uf
+#| fig-cap: "Proporção de óbitos com menção a diabetes mellitus no total de óbitos, por critério de identificação e unidade da federação de residência, Brasil, 2015 a 2024"
+#| fig-height: 6.4
+ordem <- sim_uf$UF[order(sim_uf$PROP_OBITOS_DIABETES_QUALQUER)]
+dados_uf <- rbind(
+  data.frame(UF = sim_uf$UF, pct = sim_uf$PROP_OBITOS_DIABETES_QUALQUER, criterio = "Qualquer menção"),
+  data.frame(UF = sim_uf$UF, pct = sim_uf$PROP_OBITOS_DIABETES_CAUSA_BASICA, criterio = "Causa básica"))
+dados_uf$UF <- factor(dados_uf$UF, levels = ordem)
+dados_uf$criterio <- factor(dados_uf$criterio, levels = c("Qualquer menção", "Causa básica"))
+ggplot(dados_uf, aes(x = pct, y = UF, fill = criterio)) +
+  geom_col(position = position_identity(), width = 0.7) +
+  geom_vline(xintercept = q_sim / n_sim * 100, color = "#52514e", linetype = "dashed", linewidth = 0.4) +
+  scale_fill_manual(values = c("Qualquer menção" = cor_sim, "Causa básica" = cor_sim_claro)) +
+  scale_x_continuous(labels = label_number(accuracy = 1, decimal.mark = ",", suffix = "%"),
+                     expand = expansion(mult = c(0, 0.05))) +
+  labs(x = "Proporção (linha tracejada: Brasil, qualquer menção)", y = NULL) +
+  tema_relatorio +
+  theme(panel.grid.major.y = element_blank(), panel.grid.major.x = element_line(color = "#e1e0d9", linewidth = 0.4))
+```
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+```{r}
+#| label: tbl-regiao
+#| tbl-cap: "Óbitos e internações com menção a diabetes mellitus, por critério de identificação e grande região de residência, Brasil, 2015 a 2024"
+#| tbl-colwidths: [16, 14, 14, 14, 14, 14, 14]
+ord_reg <- c("Norte", "Nordeste", "Sudeste", "Sul", "Centro-Oeste")
+tr <- inner_join(sim_reg, sih_reg, by = "REGIAO", suffix = c("_s", "_h")) %>%
+  slice(match(ord_reg, REGIAO))
+kable(data.frame(
+  `Região` = tr$REGIAO,
+  `Óbitos` = fmt_int(tr$total_s),
+  `Óbitos: qualquer menção` = fmt_pct(tr$pq_s),
+  `Óbitos: causa básica` = fmt_pct(tr$pr_s),
+  `Internações` = fmt_int(tr$total_h),
+  `Internações: qualquer menção` = fmt_pct(tr$pq_h, 2),
+  `Internações: diagnóstico principal` = fmt_pct(tr$pr_h, 2),
+  check.names = FALSE), align = "lrrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a], [2026b]).
+
+```{r}
+#| include: false
+uf_max <- sim_uf[which.max(sim_uf$PROP_OBITOS_DIABETES_QUALQUER), ]
+uf_min <- sim_uf[which.min(sim_uf$PROP_OBITOS_DIABETES_QUALQUER), ]
+top5 <- sim_uf %>% arrange(desc(PROP_OBITOS_DIABETES_QUALQUER)) %>% head(5)
+n_top5_ne <- sum(top5$REGIAO == "Nordeste")
+reg_max_q <- sim_reg$REGIAO[which.max(sim_reg$pq)]; reg_min_q <- sim_reg$REGIAO[which.min(sim_reg$pq)]
+reg_max_r <- sim_reg$REGIAO[which.max(sim_reg$pr)]; reg_min_r <- sim_reg$REGIAO[which.min(sim_reg$pr)]
+lista <- function(x) if (length(x) == 1) x else paste(paste(head(x, -1), collapse = ", "), "e", tail(x, 1))
+nome_reg <- function(r) c(Norte = "o Norte", Nordeste = "o Nordeste", Sudeste = "o Sudeste", Sul = "o Sul", `Centro-Oeste` = "o Centro-Oeste")[[r]]
+```
+
+A proporção de óbitos com menção ao diabetes variou de `r fmt_pct(uf_min$PROP_OBITOS_DIABETES_QUALQUER)`, em `r uf_min$UF`, a `r fmt_pct(uf_max$PROP_OBITOS_DIABETES_QUALQUER)`, em `r uf_max$UF`, para uma proporção nacional de `r fmt_pct(q_sim / n_sim * 100)`. Entre as cinco maiores proporções (`r lista(top5$UF)`), `r c("nenhuma", "uma", "duas", "três", "quatro", "cinco")[n_top5_ne + 1]` correspondem a UF do Nordeste, embora o Ceará, também nordestino, apresente a menor proporção do país. Por grande região, `r nome_reg(reg_max_q)` apresenta a maior proporção com qualquer menção (`r fmt_pct(max(sim_reg$pq))`) e `r nome_reg(reg_min_q)` a menor (`r fmt_pct(min(sim_reg$pq))`); com o critério da causa básica, a maior proporção também cabe a`r sub("^o", "o", nome_reg(reg_max_r))` (`r fmt_pct(max(sim_reg$pr))`), e a menor, a`r sub("^o", "o", nome_reg(reg_min_r))` (`r fmt_pct(min(sim_reg$pr))`). As diferenças entre as regiões são, contudo, menores que as observadas entre as UF de uma mesma região. Em razão do grande número de óbitos de cada UF, os intervalos de confiança de 95% de Wilson são estreitos: `r sum(sim_uf$POSICAO == "acima")` UF situam-se acima da proporção nacional, `r sum(sim_uf$POSICAO == "abaixo")` abaixo e `r sum(sim_uf$POSICAO == "sem diferença")` não diferem dela. Por esse motivo, nesse nível de agregação, a significância estatística informa pouco, e a interpretação das diferenças deve considerar sobretudo fatores como as diferenças de estrutura etária entre as UF, a composição das demais causas de óbito e a qualidade do preenchimento das declarações, não avaliados nesta versão.
+
+## Mortalidade por município de residência
+
+A proporção de óbitos com menção ao diabetes foi calculada para os `r fmt_int(nrow(sim_mun))` municípios com óbitos no período, conforme o @map-municipios. Metade dos municípios apresentou proporção entre `r fmt_pct(quantile(sim_mun$PROP_Q, 0.25))` e `r fmt_pct(quantile(sim_mun$PROP_Q, 0.75))`, com mediana de `r fmt_pct(p_q[2])`.
+
+::: {#map-municipios}
+```{r}
+#| fig-width: 6.5
+#| fig-height: 6.4
+mapa_mun <- left_join(malha_mun, sim_mun, by = c("codarea" = "COD_IBGE"))
+sem_dado <- sum(is.na(mapa_mun$PROP_Q))
+ggplot(mapa_mun) +
+  geom_sf(aes(fill = PROP_Q), color = NA) +
+  geom_sf(data = malha_uf, fill = NA, color = "#fcfcfb", linewidth = 0.3) +
+  scale_fill_gradient(low = "#cde2fb", high = "#0d366b", na.value = "#e1e0d9",
+                      labels = label_number(accuracy = 1, decimal.mark = ",", suffix = "%"),
+                      name = "Proporção") +
+  mapa_tema
+```
+
+Proporção de óbitos com menção a diabetes mellitus no total de óbitos, por município de residência, Brasil, 2015 a 2024
+:::
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]) e malha do IBGE ([2026b]).
+
+```{r}
+#| include: false
+n_acima <- sum(sim_mun$POSICAO == "acima"); n_abaixo <- sum(sim_mun$POSICAO == "abaixo")
+```
+
+A inspeção do mapa sugere proporções mais elevadas na porção oriental do Nordeste, de Alagoas ao Rio Grande do Norte, e no Tocantins, e mais baixas no oeste da Amazônia e no Ceará, padrão que, por não ter sido testado por métodos de estatística espacial, tem caráter apenas descritivo. Pelo intervalo de confiança de 95% de Wilson, `r fmt_int(n_acima)` municípios situam-se acima da proporção nacional, `r fmt_int(n_abaixo)` abaixo e `r fmt_int(nrow(sim_mun) - n_acima - n_abaixo)` não diferem dela. Como os municípios com poucos óbitos produzem proporções instáveis, a @tbl-mun-maiores e a @tbl-mun-menores restringem-se aos `r fmt_int(nrow(sim_mun_grandes))` municípios com pelo menos `r fmt_int(LIMIAR)` óbitos no período; a relação completa encontra-se no repositório do projeto.
+
+```{r}
+#| label: tbl-mun-maiores
+#| tbl-cap: "Municípios com pelo menos mil óbitos no período e as dez maiores proporções de óbitos com menção a diabetes mellitus, Brasil, 2015 a 2024"
+#| tbl-colwidths: [30, 8, 12, 17, 12, 21]
+tab_mun <- function(df) data.frame(
+  `Município` = df$MUNICIPIO, UF = df$UF, `Óbitos` = fmt_int(df$OBITOS_TOTAL),
+  `Qualquer menção (n)` = fmt_int(df$OBITOS_DIABETES_QUALQUER),
+  `Qualquer menção (%)` = fmt_pct(df$PROP_Q), `Causa básica (%)` = fmt_pct(df$PROP_CB),
+  check.names = FALSE)
+kable(tab_mun(corte(sim_mun_grandes, "PROP_Q", TRUE)), align = "llrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+```{r}
+#| label: tbl-mun-menores
+#| tbl-cap: "Municípios com pelo menos mil óbitos no período e as dez menores proporções de óbitos com menção a diabetes mellitus, Brasil, 2015 a 2024"
+#| tbl-colwidths: [30, 8, 12, 17, 12, 21]
+kable(tab_mun(corte(sim_mun_grandes, "PROP_Q", FALSE)), align = "llrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a]).
+
+## Internações hospitalares
+
+No mesmo período, registraram-se no SIH/SUS `r fmt_int(n_sih)` internações, das quais `r fmt_int(q_sih)` (`r fmt_pct(q_sih / n_sih * 100, 2)`) apresentaram menção ao diabetes em algum campo de diagnóstico e `r fmt_int(dp_sih)` (`r fmt_pct(dp_sih / n_sih * 100, 2)`) o tiveram como diagnóstico principal. O SIH/SUS registra apenas as internações financiadas pelo SUS, e a unidade de análise é a AIH, e não o paciente. A @tbl-sih e o @fig-sih apresentam a série anual.
+
+```{r}
+#| label: tbl-sih
+#| tbl-cap: "Internações totais e internações com menção a diabetes mellitus, por critério de identificação, Brasil, 2015 a 2024"
+#| tbl-colwidths: [10, 18, 17, 14, 23, 18]
+kable(tabela_serie(serie_sih, c("Internações", "Qualquer menção (n)", "Qualquer menção (%)",
+                                "Diagnóstico principal (n)", "Diagnóstico principal (%)")), align = "crrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+```{r}
+#| label: fig-sih
+#| fig-cap: "Proporção de internações com menção a diabetes mellitus no total de internações, por critério de identificação, Brasil, 2015 a 2024"
+grafico_serie(serie_sih, cor_sih, cor_sih_claro, c("Qualquer menção", "Diagnóstico principal"))
+```
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+```{r}
+#| include: false
+var_q <- serie_sih$pct[serie_sih$ano == 2024] / serie_sih$pct[serie_sih$ano == 2015] - 1
+var_dp <- serie_sih$pct_restrito[serie_sih$ano == 2024] / serie_sih$pct_restrito[serie_sih$ano == 2015] - 1
+```
+
+A proporção de internações com diabetes no diagnóstico principal reduziu-se de `r valor(serie_sih, 2015, "pct_restrito", 2)`, em 2015, para `r valor(serie_sih, 2024, "pct_restrito", 2)`, em 2024, variação relativa de `r fmt_pct(var_dp * 100)`, com breve elevação em 2020 (`r valor(serie_sih, 2020, "pct_restrito", 2)`). A proporção com qualquer menção, por sua vez, elevou-se até o máximo de `r valor(serie_sih, ano_max(serie_sih), "pct", 2)` em `r ano_max(serie_sih)` e encerrou a série em `r valor(serie_sih, 2024, "pct", 2)`, com variação relativa de `r fmt_pct(var_q * 100)` entre 2015 e 2024. A diferença entre os dois critérios decorre dos diagnósticos secundários, cujo preenchimento, como se mostra adiante, varia entre as UF e pode variar ao longo do tempo, o que recomenda cautela na interpretação da série com qualquer menção.
+
+## Internações por unidade da federação
+
+As internações podem ser agrupadas pela UF do estabelecimento, que organiza os arquivos do SIH/SUS, ou pela UF de residência do paciente. A @tbl-uf-hosp apresenta, para cada UF do estabelecimento, a parcela das internações com menção ao diabetes em que ele constitui o diagnóstico principal.
+
+```{r}
+#| label: tbl-uf-hosp
+#| tbl-cap: "Internações com menção a diabetes mellitus e parcela com diabetes no diagnóstico principal, por unidade da federação do estabelecimento, Brasil, 2015 a 2024"
+#| tbl-colwidths: [12, 30, 30, 28]
+kable(data.frame(
+  UF = sih_hosp$UF_ARQUIVO,
+  `Qualquer menção (n)` = fmt_int(sih_hosp$q),
+  `Diagnóstico principal (n)` = fmt_int(sih_hosp$dp),
+  `Diagnóstico principal (%)` = fmt_pct(sih_hosp$razao),
+  check.names = FALSE), align = "lrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+```{r}
+#| include: false
+sp <- sih_hosp %>% filter(UF_ARQUIVO == "SP")
+pct_sp_sec <- (sp$q - sp$dp) / (q_sih - dp_sih) * 100
+```
+
+A parcela variou de `r fmt_pct(min(sih_hosp$razao))`, em `r sih_hosp$UF_ARQUIVO[1]`, a `r fmt_pct(max(sih_hosp$razao))`, em `r sih_hosp$UF_ARQUIVO[nrow(sih_hosp)]`. Nos estados em que é baixa, os estabelecimentos registram o diabetes como diagnóstico secundário com frequência muito maior que nos demais; São Paulo, isoladamente, responde por `r fmt_pct(pct_sp_sec)` das internações do país em que o diabetes aparece apenas como diagnóstico secundário. Essa heterogeneidade reflete diferenças nas práticas de registro dos estabelecimentos, e não necessariamente na ocorrência da doença, de modo que a comparação entre UF e entre municípios deve empregar o diagnóstico principal, critério adotado nas análises territoriais a seguir.
+
+```{r}
+#| label: fig-uf-sih
+#| fig-cap: "Proporção de internações com diabetes mellitus no diagnóstico principal no total de internações, por unidade da federação de residência, Brasil, 2015 a 2024"
+#| fig-height: 6.4
+ordem_h <- sih_uf$UF[order(sih_uf$PROP_INTERNACOES_DIABETES_DIAG_PRINC)]
+ggplot(sih_uf, aes(x = PROP_INTERNACOES_DIABETES_DIAG_PRINC, y = factor(UF, levels = ordem_h))) +
+  geom_col(fill = cor_sih, width = 0.7) +
+  geom_vline(xintercept = dp_sih / n_sih * 100, color = "#52514e", linetype = "dashed", linewidth = 0.4) +
+  scale_x_continuous(labels = label_number(accuracy = 0.1, decimal.mark = ",", suffix = "%"),
+                     expand = expansion(mult = c(0, 0.05))) +
+  labs(x = "Proporção (linha tracejada: Brasil)", y = NULL) +
+  tema_relatorio +
+  theme(panel.grid.major.y = element_blank(), panel.grid.major.x = element_line(color = "#e1e0d9", linewidth = 0.4))
+```
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]).
+
+```{r}
+#| include: false
+h_max <- sih_uf[which.max(sih_uf$PROP_INTERNACOES_DIABETES_DIAG_PRINC), ]
+h_min <- sih_uf[which.min(sih_uf$PROP_INTERNACOES_DIABETES_DIAG_PRINC), ]
+```
+
+Segundo a UF de residência, a proporção de internações com diabetes no diagnóstico principal variou de `r fmt_pct(h_min$PROP_INTERNACOES_DIABETES_DIAG_PRINC, 2)`, em `r h_min$UF`, a `r fmt_pct(h_max$PROP_INTERNACOES_DIABETES_DIAG_PRINC, 2)`, em `r h_max$UF`, conforme o @fig-uf-sih. Do total de internações com diabetes no diagnóstico principal, `r fmt_pct(pct_fora_br)` ocorreram em estabelecimento de UF diferente da de residência do paciente; a parcela foi maior em `r paste(head(fora$UF_RES, 3), collapse = ", ")` (`r paste(fmt_pct(head(fora$pct, 3)), collapse = ", ")`, respectivamente). A análise por residência, adotada neste relatório, difere portanto pouco da análise por UF do estabelecimento, exceto nas UF cujos residentes recorrem com mais frequência a serviços de UF vizinhas, como Goiás em relação ao Distrito Federal.
+
+## Internações por município de residência
+
+O @map-internacoes apresenta a proporção de internações com diabetes no diagnóstico principal em cada um dos `r fmt_int(nrow(sih_mun))` municípios de residência com internações no período.
+
+::: {#map-internacoes}
+```{r}
+#| fig-width: 6.5
+#| fig-height: 6.4
+mapa_int <- left_join(malha_mun, sih_mun, by = c("codarea" = "COD_IBGE"))
+ggplot(mapa_int) +
+  geom_sf(aes(fill = pmax(pmin(PROP_DP, 8), 0.25)), color = NA) +
+  geom_sf(data = malha_uf, fill = NA, color = "#fcfcfb", linewidth = 0.3) +
+  scale_fill_gradient(low = "#fde3d3", high = "#7a2e0b", trans = "log10", na.value = "#e1e0d9",
+                      breaks = c(0.25, 0.5, 1, 2, 4, 8), limits = c(0.25, 8),
+                      labels = c("0,25% ou menos", "0,5%", "1%", "2%", "4%", "8% ou mais"),
+                      name = "Proporção\n(escala log.)") +
+  mapa_tema
+```
+
+Proporção de internações com diabetes mellitus no diagnóstico principal no total de internações, por município de residência, Brasil, 2015 a 2024
+:::
+
+Fonte: elaborado pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026b]) e malha do IBGE ([2026b]).
+
+Em razão da amplitude dos valores, a escala de cores é logarítmica. A proporção municipal apresentou mediana de `r fmt_pct(median(sih_mun$PROP_DP), 2)`, e metade dos municípios situou-se entre `r fmt_pct(quantile(sih_mun$PROP_DP, 0.25), 2)` e `r fmt_pct(quantile(sih_mun$PROP_DP, 0.75), 2)`. Assim como observado em Sergipe, valores municipais muito elevados podem refletir a oferta de leitos e as práticas de internação e de codificação de estabelecimentos locais, e não apenas a carga da doença. Entre os municípios com pelo menos `r fmt_int(LIMIAR)` óbitos no período, a proporção de óbitos com menção ao diabetes e a de internações com diabetes no diagnóstico principal apresentaram coeficiente de correlação de postos de Spearman de `r fmt_num(cor_mun)`, praticamente nulo, o que indica que os dois indicadores não ordenam os municípios da mesma forma e não devem ser empregados como substitutos um do outro.
+
+## Efeito do critério de identificação
+
+A @tbl-criterio sintetiza o efeito do critério de identificação nos dois sistemas.
+
+```{r}
+#| label: tbl-criterio
+#| tbl-cap: "Óbitos e internações com menção a diabetes mellitus segundo o critério de identificação e proporção em relação ao critério mais amplo, Brasil, 2015 a 2024"
+#| tbl-colwidths: [16, 48, 18, 18]
+kable(data.frame(
+  Sistema = c("SIM", "SIM", "SIM", "SIH/SUS", "SIH/SUS"),
+  `Critério` = c("Causa básica", "Causa básica ou parte I", "Qualquer menção (inclui parte II)",
+                 "Diagnóstico principal", "Qualquer menção (inclui diagnósticos secundários)"),
+  Registros = fmt_int(c(cb_sim, sim_p1, q_sim, dp_sih, q_sih)),
+  `Proporção` = fmt_pct(c(cb_sim / q_sim, sim_p1 / q_sim, 1, dp_sih / q_sih, 1) * 100),
+  check.names = FALSE), align = "llrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a], [2026b]).
+
+No SIM, a causa básica identifica `r fmt_pct(cb_sim / q_sim * 100)` dos óbitos com qualquer menção ao diabetes, e a inclusão da parte I eleva essa proporção para `r fmt_pct(sim_p1 / q_sim * 100)`. No SIH/SUS, o diagnóstico principal identifica `r fmt_pct(dp_sih / q_sih * 100)` dos casos com qualquer menção, valor bem inferior ao observado em Sergipe, em decorrência da heterogeneidade do registro dos diagnósticos secundários entre as UF. Desse modo, no recorte nacional, a escolha do critério afeta de forma considerável tanto as estimativas de mortalidade quanto as de internação.
+
+## Sergipe no contexto nacional
+
+```{r}
+#| label: tbl-sergipe
+#| tbl-cap: "Proporção de óbitos e de internações com menção a diabetes mellitus, por critério de identificação, Sergipe, Nordeste e Brasil, 2015 a 2024"
+#| tbl-colwidths: [34, 22, 22, 22]
+ne_s <- sim_reg %>% filter(REGIAO == "Nordeste"); ne_h <- sih_reg %>% filter(REGIAO == "Nordeste")
+kable(data.frame(
+  Indicador = c("Óbitos: qualquer menção", "Óbitos: causa básica",
+                "Internações: qualquer menção", "Internações: diagnóstico principal"),
+  Sergipe = c(fmt_pct(se_sim$PROP_OBITOS_DIABETES_QUALQUER), fmt_pct(se_sim$PROP_OBITOS_DIABETES_CAUSA_BASICA),
+              fmt_pct(se_sih$PROP_INTERNACOES_DIABETES_QUALQUER, 2), fmt_pct(se_sih$PROP_INTERNACOES_DIABETES_DIAG_PRINC, 2)),
+  Nordeste = c(fmt_pct(ne_s$pq), fmt_pct(ne_s$pr), fmt_pct(ne_h$pq, 2), fmt_pct(ne_h$pr, 2)),
+  Brasil = c(fmt_pct(q_sim / n_sim * 100), fmt_pct(cb_sim / n_sim * 100),
+             fmt_pct(q_sih / n_sih * 100, 2), fmt_pct(dp_sih / n_sih * 100, 2)),
+  check.names = FALSE), align = "lrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a], [2026b]).
+
+Sergipe ocupa a `r rank_se`ª posição entre as 27 UF na proporção de óbitos com menção ao diabetes, com valor superior tanto ao nacional quanto ao da região Nordeste, conforme a @tbl-sergipe; o mesmo ocorre com a causa básica. Nas internações de residentes, a proporção com diabetes no diagnóstico principal (`r fmt_pct(se_sih$PROP_INTERNACOES_DIABETES_DIAG_PRINC, 2)`) aproxima-se da nacional e é inferior à do Nordeste, de modo que a posição de Sergipe difere entre os dois sistemas. Os valores de Sergipe nesta tabela incluem as internações de seus residentes realizadas em outras UF, ausentes do relatório estadual, razão pela qual podem diferir ligeiramente dos ali apresentados.
+
+## Conclusões
+
+Os resultados indicam que o diabetes mellitus foi mencionado em `r fmt_pct(q_sim / n_sim * 100)` dos óbitos ocorridos no Brasil entre 2015 e 2024 e constituiu a causa básica de `r fmt_pct(cb_sim / n_sim * 100)` deles. A proporção de óbitos com menção ao diabetes cresceu ao longo da década, atingiu o máximo durante a pandemia de COVID-19 e permaneceu, em 2023 e 2024, acima dos valores anteriores a 2020, ao passo que a proporção restrita à causa básica variou pouco, o que indica que a elevação se deu sobretudo pelo registro do diabetes como causa associada. Por grande região, o Nordeste apresentou a maior proporção, e `r c("nenhuma", "uma", "duas", "três", "quatro", "cinco")[n_top5_ne + 1]` das cinco UF com as maiores proporções pertencem a essa região; entre os municípios, a inspeção visual sugere valores mais altos na porção oriental do Nordeste e mais baixos no oeste da Amazônia, padrão cuja interpretação depende da padronização por idade.
+
+Nas internações, a proporção com diabetes no diagnóstico principal reduziu-se ao longo da década, de `r valor(serie_sih, 2015, "pct_restrito", 2)` para `r valor(serie_sih, 2024, "pct_restrito", 2)`. A menção ao diabetes nos diagnósticos secundários, por sua vez, mostrou-se fortemente dependente das práticas de registro de cada UF, com destaque para São Paulo, o que torna o diagnóstico principal o critério recomendado para comparações territoriais e temporais com o SIH/SUS.
+
+Para a etapa seguinte da pesquisa, permanecem pendentes:
+
+a\) a incorporação das estimativas populacionais municipais, para o cálculo de taxas por 100 mil habitantes e a padronização por idade;\
+b\) o cruzamento dos óbitos com menção ao diabetes com os códigos de causa básica da COVID-19, para testar a hipótese formulada para o período de 2020 a 2022;\
+c\) a definição do critério de identificação a adotar em cada sistema e da unidade de análise do SIH/SUS, entre a internação e o paciente.
+
+As bases consolidadas e os agregados por município e por UF contêm as colunas necessárias para sustentar qualquer das alternativas, sem necessidade de nova coleta.
+
+## REFERÊNCIAS {.unnumbered style="text-align: center;"}
+
+::: {style="text-align: left;"}
+BRASIL. Ministério da Saúde. Departamento de Informação e Informática do SUS. **Sistema de Informações sobre Mortalidade (SIM)**: declarações de óbito, Brasil, 2015 a 2024. Brasília, DF: DATASUS, [2026a]. Disponível em: ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/CID10/DORES/. Acesso em: 12 dez. 2026.
+
+BRASIL. Ministério da Saúde. Departamento de Informação e Informática do SUS. **Sistema de Informações Hospitalares do SUS (SIH/SUS)**: autorizações de internação hospitalar reduzidas, Brasil, 2015 a 2024. Brasília, DF: DATASUS, [2026b]. Disponível em: ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/. Acesso em: 12 dez. 2026.
+
+INSTITUTO BRASILEIRO DE GEOGRAFIA E ESTATÍSTICA. **API de localidades**: versão 1. Rio de Janeiro: IBGE, [2026a]. Disponível em: https://servicodados.ibge.gov.br/api/docs/localidades. Acesso em: 12 dez. 2026.
+
+INSTITUTO BRASILEIRO DE GEOGRAFIA E ESTATÍSTICA. **API de malhas geográficas**: versão 3. Rio de Janeiro: IBGE, [2026b]. Disponível em: https://servicodados.ibge.gov.br/api/docs/malhas?versao=3. Acesso em: 13 dez. 2026.
+
+R CORE TEAM. **R**: a language and environment for statistical computing. Vienna: R Foundation for Statistical Computing, 2026. Disponível em: https://www.R-project.org/. Acesso em: 7 out. 2026.
+
+SALDANHA, Raphael. **S3 DataSUS FTP mirror**. [*S. l.*], [2026]. Disponível em: https://rfsaldanha.github.io/data-projects/s3-datasus-ftp-mirror.html. Acesso em: 12 dez. 2026.
+:::
+
+## APÊNDICE A – ÓBITOS E INTERNAÇÕES POR UNIDADE DA FEDERAÇÃO DE RESIDÊNCIA {.unnumbered style="text-align: center;"}
+
+```{r}
+#| label: tbl-apendice-uf
+#| tbl-cap: "Óbitos e internações com menção a diabetes mellitus, por critério de identificação e unidade da federação de residência, Brasil, 2015 a 2024"
+#| tbl-colwidths: [8, 15, 14, 14, 17, 16, 16]
+ap <- inner_join(sim_uf, sih_uf, by = c("UF_COD", "UF", "REGIAO")) %>% arrange(UF_COD)
+kable(data.frame(
+  UF = ap$UF,
+  `Óbitos` = fmt_int(ap$OBITOS_TOTAL),
+  `Óbitos: qualquer menção` = fmt_pct(ap$PROP_OBITOS_DIABETES_QUALQUER),
+  `Óbitos: causa básica` = fmt_pct(ap$PROP_OBITOS_DIABETES_CAUSA_BASICA),
+  `Internações` = fmt_int(ap$INTERNACOES_TOTAL),
+  `Internações: qualquer menção` = fmt_pct(ap$PROP_INTERNACOES_DIABETES_QUALQUER, 2),
+  `Internações: diagnóstico principal` = fmt_pct(ap$PROP_INTERNACOES_DIABETES_DIAG_PRINC, 2),
+  check.names = FALSE), align = "lrrrrrr")
+```
+
+Fonte: elaborada pelo autor (`r ano_elaboracao`), com dados de Brasil ([2026a], [2026b]).

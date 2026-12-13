@@ -469,3 +469,20 @@ O projeto passou a ter duas partes independentes dentro de `C:\ColetaDiabetes`, 
   - Brasil: https://www.kaggle.com/datasets/tucoteixeira/diabetes-deaths-admissions-brazil-2015-2024
   - **Cuidado:** `kaggle datasets metadata --update` substitui todos os campos, e sem `"isPrivate"` o dataset fica público. Os geradores (`gerar_metadata.py` e `gerar_readme_kaggle_brasil.py`) já definem esse campo. Na API, o nome da licença é "Attribution 4.0 International (CC BY 4.0)"; "CC-BY-4.0" é recusado.
 - **Código:** https://github.com/TucoTeixeira/simsihconsolidadodiabetes (código, documentação, relatório de Sergipe e agregados; sem microdados).
+
+## 16. Relatório nacional e descrição das colunas no Kaggle (13/12/2026)
+
+- **Relatório nacional:** está em `brasil\apresentacoes\resultados_diabetes_brasil.qmd` (gera `.pdf` e `.html`, 16 páginas, no mesmo padrão ABNT do relatório de Sergipe). Usa os agregados por município e UF, as malhas do IBGE (`brasil\dicionarios\malha`) e as bases consolidadas para três cálculos.
+- **Principais resultados:**
+  - Óbitos com menção ao diabetes: de 9,7% em 2015 a 13,7% em 2020 (máximo) e 12,2% em 2024. Com a causa básica, ficou estável entre 4,3% e 4,9%, de modo que a alta veio da menção como causa associada.
+  - Por UF de residência, a proporção vai de 9,2% (CE) a 15,9% (AL). As cinco maiores são AL, SE, PE, DF e TO. Por região, a maior é a do Nordeste (12,6%) e a menor a do Sudeste (11,0%).
+  - Internações com diabetes no diagnóstico principal: caíram de 1,19% em 2015 para 0,99% em 2024.
+  - **Diagnósticos secundários:** a parcela de internações com diabetes no diagnóstico principal vai de 29,9% (SP) a 99,6% (PA). São Paulo responde por 79,5% das internações do país em que o diabetes aparece só como diagnóstico secundário. Por isso, as análises territoriais do SIH usam o diagnóstico principal.
+  - Só 0,9% das internações com diabetes no diagnóstico principal ocorreram fora da UF de residência; a maior parcela é a de GO, com 8,1%.
+  - Sergipe é a 2ª UF na proporção de óbitos com menção ao diabetes (14,9%). Nas internações, fica próximo da média nacional.
+  - Correlação de Spearman entre a proporção municipal de óbitos e a de internações (municípios com ≥ 1.000 óbitos): 0,04.
+- **Descrição das colunas no Kaggle:**
+  - Pela API pública (`dataset-metadata.json`, tanto no `create` quanto no `metadata --update`), as descrições de arquivos e de colunas não são gravadas.
+  - Foram gravadas pelo navegador do app, com a sessão do Arthur, chamando o mesmo serviço interno que o site usa ao salvar (`UpdateDatabundleMetadataExternal`).
+  - Resultado: 208 colunas em Sergipe e 2.072 no Brasil, todas com descrição.
+  - Os dois datasets ficaram com usabilidade 10.

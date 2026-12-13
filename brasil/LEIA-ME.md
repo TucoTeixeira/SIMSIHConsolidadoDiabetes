@@ -33,7 +33,7 @@ brasil/
 │   └── agregados/   SIM/SIH_diabetes_municipio_ano e _uf_ano (.csv e .parquet)
 ├── kaggle/dataset/ edição pública (Parquet anuais, README, dicionário, metadata)
 ├── dicionarios/   CADMUN e TABUF (DATASUS) e lista de municípios do IBGE
-├── apresentacoes/ relatório nacional (a fazer, após a coleta completa)
+├── apresentacoes/ relatório nacional (resultados_diabetes_brasil.qmd -> .pdf e .html)
 └── logs/          coleta e tratamento: origem, md5, linhas, tempo e erros de cada arquivo
 ```
 
@@ -55,7 +55,10 @@ Rscript scripts\agregacao_brasil.R
 Rscript scripts\edicao_publica_brasil.R
 python scripts\gerar_dicionario_kaggle_brasil.py kaggle\dataset
 python scripts\gerar_readme_kaggle_brasil.py kaggle\dataset
+quarto render apresentacoes\resultados_diabetes_brasil.qmd
 ```
+
+O relatório lê os agregados de `dados\agregados`, as malhas do IBGE em `dicionarios\malha` e, para três cálculos (critério da parte I, diagnóstico principal por UF do estabelecimento e internações fora da UF de residência), as bases consolidadas; a renderização leva cerca de 4 minutos.
 
 Publicação (só quem tem o token do Kaggle): `kaggle datasets create -p <pasta> --public` na primeira vez; depois, `kaggle datasets version` para dados novos ou `kaggle datasets metadata <id> --update -p <pasta>` só para o metadata. **Atenção:** `metadata --update` substitui todos os campos e, sem `"isPrivate"`, torna o dataset público; o gerador já define o campo.
 
