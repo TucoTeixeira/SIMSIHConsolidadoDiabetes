@@ -29,3 +29,7 @@ Para refazer tudo do zero, rode os scripts na ordem descrita no `LEIA-ME.md` de 
 BRASIL. Ministério da Saúde. DATASUS. Sistema de Informações sobre Mortalidade e Sistema de Informações Hospitalares do SUS. Dados públicos, sem identificação de pacientes. As versões públicas no Kaggle omitem ainda o registro profissional do médico (CRM), o CPF do gestor, o número da gestante no pré-natal e os campos de texto livre.
 
 Os dados compilados no Kaggle estão sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): podem ser usados e adaptados para qualquer fim, com crédito ao autor e à fonte original.
+
+## Uso de ferramentas de inteligência artificial
+
+Ferramentas de IA (Claude, da Anthropic) foram usadas como apoio na escrita do código e na revisão do texto. As decisões metodológicas, a conferência dos resultados e a responsabilidade pelo conteúdo são do autor.
