@@ -1,0 +1,14 @@
+sistema,uf,ano,mes,arquivo,origem,linhas,colunas,bytes_dbc,md5_dbc,segundos,baixado_em
+SIH,SP,2024,1,RDSP2401.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2401.dbc,222849,113,17462541,fdbf321c10c35eb7ca056e1767071a98,21.2,2026-12-12T14:34:19
+SIM,SP,2024,,DOSP2024.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIM/CID10/DORES/DOSP2024.dbc,351616,87,29254325,acb95bfa7e5be9f18e8727574d1cded3,22.4,2026-12-12T14:34:21
+SIH,SP,2024,2,RDSP2402.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2402.dbc,221117,113,17268103,60265b0dccbbea328da514dc4564aeb4,18.9,2026-12-12T14:34:38
+SIH,SP,2024,3,RDSP2403.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2403.dbc,241806,113,18999157,cf54a29cda5ecd3a131f392c3ab01804,19.3,2026-12-12T14:34:40
+SIH,SP,2024,4,RDSP2404.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2404.dbc,244842,113,18962295,bcfa0e2d7fa35852058421a6819ae8d7,19.9,2026-12-12T14:34:58
+SIH,SP,2024,5,RDSP2405.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2405.dbc,246414,113,19180733,cb6afce885078c63d24a300a2c852c4d,20.0,2026-12-12T14:35:00
+SIH,SP,2024,6,RDSP2406.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2406.dbc,240552,113,18718079,3efdac4223f0fb9a0137683a3ad457a8,18.9,2026-12-12T14:35:17
+SIH,SP,2024,7,RDSP2407.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2407.dbc,241470,113,18940801,6cbe472d4e15d262073dea2d1c80bb57,20.2,2026-12-12T14:35:20
+SIH,SP,2024,8,RDSP2408.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2408.dbc,246085,113,19243524,8697b23903dbbff224c77fe4b766357a,19.3,2026-12-12T14:35:37
+SIH,SP,2024,9,RDSP2409.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2409.dbc,240093,113,19000583,fe5df5806878f4e08dfe59cc782d059d,17.3,2026-12-12T14:35:38
+SIH,SP,2024,11,RDSP2411.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2411.dbc,234425,113,18349943,b5bc512f01c0c922f2db80536b8313c3,9.9,2026-12-12T14:35:47
+SIH,SP,2024,10,RDSP2410.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2410.dbc,250130,113,19607261,65e853592f69c7834828077e09f52994,11.1,2026-12-12T14:35:48
+SIH,SP,2024,12,RDSP2412.parquet,https://datasus-ftp-mirror.nyc3.cdn.digitaloceanspaces.com/SIHSUS/200801_/Dados/RDSP2412.dbc,225756,113,17825085,afc2d23e3b7f0d5adb36a65612740b0a,9.7,2026-12-12T14:35:57

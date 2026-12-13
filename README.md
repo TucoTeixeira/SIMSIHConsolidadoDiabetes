@@ -9,7 +9,7 @@ Coleta, tratamento e consolidação dos microdados do **Sistema de Informações
 | Pasta | Conteúdo |
 |---|---|
 | [`sergipe/`](sergipe/LEIA-ME.md) | Consolidação de Sergipe: 142.586 óbitos de residentes e 1.000.143 internações em hospitais do estado. Agregação por município, análise exploratória, relatório (ABNT) e pacote do Kaggle. |
-| [`brasil/`](brasil/LEIA-ME.md) | Extensão para as 27 UFs, com as mesmas regras de tratamento e organização própria por causa do volume (cerca de 14 milhões de óbitos e 127 milhões de internações). |
+| [`brasil/`](brasil/LEIA-ME.md) | Extensão para as 27 UFs, com as mesmas regras de tratamento e organização própria por causa do volume (14.484.496 óbitos e 121.564.255 internações). |
 
 Cada parte tem o próprio `LEIA-ME.md`, com estrutura, requisitos e ordem de execução. O teste [`brasil/scripts/testes/conferir_sergipe.R`](brasil/scripts/testes/conferir_sergipe.R) confirma que o tratamento nacional reproduz, célula a célula, a base de Sergipe.
 
@@ -27,3 +27,5 @@ Para refazer tudo do zero, rode os scripts na ordem descrita no `LEIA-ME.md` de 
 ## Fonte
 
 BRASIL. Ministério da Saúde. DATASUS. Sistema de Informações sobre Mortalidade e Sistema de Informações Hospitalares do SUS. Dados públicos, sem identificação de pacientes. As versões públicas no Kaggle omitem ainda o registro profissional do médico (CRM), o CPF do gestor, o número da gestante no pré-natal e os campos de texto livre.
+
+Os dados compilados no Kaggle estão sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): podem ser usados e adaptados para qualquer fim, com crédito ao autor e à fonte original.

@@ -2,9 +2,10 @@
   "title": "Diabetes Deaths & Admissions - Sergipe 2015-2024",
   "subtitle": "SIM death certificates and SIH/SUS hospital admissions with diabetes flags",
   "id": "tucoteixeira/diabetes-deaths-admissions-sergipe-2015-2024",
+  "isPrivate": false,
   "licenses": [
     {
-      "name": "other"
+      "name": "Attribution 4.0 International (CC BY 4.0)"
     }
   ],
   "keywords": [
@@ -13,15 +14,1035 @@
     "healthcare",
     "diabetes"
   ],
-  "description": "# Diabetes in Deaths and Hospital Admissions — Sergipe, Brazil (2015–2024)\n\nRecord-level microdata from Brazil's public health information systems for the state of **Sergipe**, covering **10 years (2015–2024)**:\n\n| File | Source | Rows | Columns | Unit |\n|---|---|---|---|---|\n| `sim_obitos_sergipe_2015_2024.parquet` | **SIM** — Mortality Information System (death certificates) | 142,586 | 91 | one death of a Sergipe resident |\n| `sih_internacoes_sergipe_2015_2024.parquet` | **SIH/SUS** — Hospital Information System of the Brazilian public health system (AIH, reduced layout) | 1,000,143 | 111 | one hospital admission bill (AIH) in a Sergipe facility |\n| `data_dictionary.csv` | — | 202 | — | one row per column, in English and Portuguese |\n\nBoth files contain the **whole population** of records (not only diabetes cases) plus ready-made flags for diabetes mellitus (ICD-10 **E10–E14**), so you can compute proportions, compare diabetic and non-diabetic records, or ignore the flags and use the data for any other question.\n\n## What this dataset adds to the raw DATASUS files\n\nThe raw data are published by DATASUS as one compressed `.dbc` file per year (SIM) or per month (SIH), with every field stored as text. This dataset:\n\n- **consolidates** 10 yearly SIM files and 120 monthly SIH files into one Parquet file per system;\n- **types every column**: dates as `date`, counts as `integer`, monetary values as `float`, the SIH death indicator as `boolean`; codes (sex, municipality, ICD-10, CNES, procedures) stay as `string` because they are labels and many have leading zeros. Conversion was strict: the processing script stops if any non-empty value fails to convert, so no value was silently turned into null;\n- **types every month the same way**: the raw files are read with every field as text and each column is converted explicitly, so all 120 SIH months share one schema;\n- **decodes age** into `IDADE_ANOS` (completed years) for both systems — the raw age fields are composite codes;\n- **adds diabetes flags** for each case definition (see below);\n- **adds helper columns** for SIH: `CHAVE_PACIENTE` (approximate patient key) and `CONTINUACAO_INTERNACAO_LONGA` (long-stay continuation bills);\n- converts empty strings to null and the \"99 = unknown\" sentinel to null in `QTDFILVIVO`, `QTDFILMORT` and `SEMAGESTAC` (SIM).\n\n## Diabetes flags\n\n| System | Column | TRUE when ICD-10 E10–E14 appears in… |\n|---|---|---|\n| SIM | `DIABETES_CAUSA_BASICA` | the underlying cause of death (`CAUSABAS`) |\n| SIM | `DIABETES_PARTE1_LINHAS` | Part I of the certificate (`LINHAA`–`LINHAD`) |\n| SIM | `DIABETES_PARTE2_ASSOCIADA` | Part II, contributing causes (`LINHAII`) |\n| SIM | `DIABETES_QUALQUER` | any of the above |\n| SIH | `DIABETES_DIAG_PRINC` | the main diagnosis (`DIAG_PRINC`) |\n| SIH | `DIABETES_DIAG_SEC` | any secondary diagnosis (`DIAGSEC1`–`DIAGSEC9`) |\n| SIH | `DIABETES_QUALQUER` | either of the above |\n\nThe definition matters a lot for deaths: over 2015–2024, **21,294 deaths (14.9%)** mention diabetes anywhere on the certificate, but only **8,512 (40.0% of those)** have it as the underlying cause. For admissions, the main diagnosis alone captures **96.3%** of the **11,713** admissions that mention diabetes.\n\n| Year | Deaths | mentioning diabetes | % | Admissions | mentioning diabetes | % |\n|---|---|---|---|---|---|---|\n| 2015 | 13,453 | 1,855 | 13.8 | 95,858 | 1,057 | 1.1 |\n| 2016 | 13,516 | 1,868 | 13.8 | 95,004 | 1,148 | 1.2 |\n| 2017 | 13,321 | 2,043 | 15.3 | 92,607 | 1,194 | 1.3 |\n| 2018 | 13,024 | 1,786 | 13.7 | 94,777 | 1,255 | 1.3 |\n| 2019 | 13,473 | 1,831 | 13.6 | 94,923 | 1,032 | 1.1 |\n| 2020 | 15,793 | 2,592 | 16.4 | 86,664 | 1,252 | 1.4 |\n| 2021 | 16,675 | 2,694 | 16.2 | 95,533 | 1,187 | 1.2 |\n| 2022 | 14,791 | 2,388 | 16.1 | 107,788 | 1,060 | 1.0 |\n| 2023 | 14,087 | 2,102 | 14.9 | 116,500 | 1,134 | 1.0 |\n| 2024 | 14,453 | 2,135 | 14.8 | 120,489 | 1,394 | 1.2 |\n\n## Quick start\n\nPython:\n\n```python\nimport pandas as pd\n\nsim = pd.read_parquet(\"sim_obitos_sergipe_2015_2024.parquet\")\nsim_diabetes = sim[sim[\"DIABETES_QUALQUER\"]]\nsim[\"DTOBITO\"] = pd.to_datetime(sim[\"DTOBITO\"])  # date32 is read as Python date objects\n```\n\nR:\n\n```r\nlibrary(arrow); library(dplyr)\n\nsih <- read_parquet(\"sih_internacoes_sergipe_2015_2024.parquet\")\nsih_diabetes <- sih |> filter(DIABETES_QUALQUER)\n```\n\nA getting-started notebook reproduces the table above, the case-definition comparison and basic age and outcome summaries.\n\n## Caveats — read before analysing\n\n- **Coverage differs between files.** SIM rows are deaths of **residents** of Sergipe, wherever they occurred (`CODMUNOCOR` can be outside the state). SIH rows are admissions **in facilities located in** Sergipe, whatever the patient's residence (`MUNIC_RES`).\n- **SIH rows are bills, not patients.** `N_AIH` identifies the admission bill. Long stays produce one bill per month (`IDENT = 5`, flagged in `CONTINUACAO_INTERNACAO_LONGA`). Public SIH data have no patient identifier: `CPF_AUT` is always empty. `CHAVE_PACIENTE` (birth date + sex + municipality of residence) is only an approximation and can merge different people.\n- **Age.** Use `IDADE_ANOS`. In SIM, the official PDF layout lists the age units incorrectly; the coding used here (0 minutes, 1 hours, 2 days, 3 months, 4 years, 5 = 100 + years) was verified against birth and death dates. `IDADE_ANOS` matches the age computed from the dates in 100% of SIM records and in 99.74% of SIH records (99.93% within one year).\n- **Sex codes differ:** SIM uses 1 male / 2 female; SIH uses 1 male / 3 female.\n- **Zeroed fields.** Several SIH fields are always zero in the public files (`UTI_MES_IN`, `VAL_SADT`, `RUBRICA`, …) and `DIAG_SECUN` has been filled with zeros since 2015; they are kept for layout fidelity and marked in the dictionary.\n- **Layout change.** SIM dropped the attending physician's registration number (`CRM`) from 2019 on; it is not included in this dataset.\n- **Code lists.** The dictionary gives code meanings where the official layout documents them. Some SIH code lists (e.g. `RACA_COR`, `CAR_INT`, `COBRANCA`) are not in the layout document and are left undecoded.\n\n## Columns removed from the public edition\n\nBesides columns that are empty in 100% of rows (`ESTABDESCR`, `CB_PRE`, `NUDIASINF`, `FONTESINF` in SIM; `NUM_PROC`, `CPF_AUT`, `GESTOR_DT`, `INFEHOSP`, `DIAGSEC8`, `DIAGSEC9` in SIH), the following were removed because they identify individual people or are free text:\n\n- `CRM` (SIM): professional registration of the certifying physician;\n- `GESTOR_CPF` (SIH): taxpayer ID of the official who authorised the bill;\n- `INSC_PN` (SIH): prenatal-programme registration number;\n- `AUD_JUST`, `SIS_JUST` (SIH): free-text justifications.\n\nThe remaining record-level fields (dates of birth and death, sex, municipality, postal code in SIH) are the same ones DATASUS publishes openly.\n\n## Provenance\n\n- Source: DATASUS FTP (`ftp.datasus.gov.br`) — `SIM/CID10/DORES` (DO files, by residence) and `SIHSUS/200801_/Dados` (RD files).\n- Download: `baixar_datasus.py` fetches each `.dbc` file from the DATASUS FTP server or, when the FTP is unreachable (it only accepts connections from Brazil), from the public HTTPS mirror of the same folder tree maintained by Raphael Saldanha (Fiocruz), and converts it with `pyreaddbc` + `dbfread`. The source and MD5 of every file are logged. The current files were collected on 10 Dec 2026 and match the yearly record counts of the first collection (Sep–Oct 2026). DATASUS may revise past files; later downloads can differ slightly.\n- Processing: R 4.5 (`arrow`, `dplyr`). The download script (`baixar_datasus.py`) and the processing script (`tratamento_consolidacao.R`) are included for transparency; they use the author's local folder layout.\n\n## Source, citation and licence\n\nOriginal data: Brazil, Ministry of Health, Department of Informatics of the Unified Health System (DATASUS) — Mortality Information System (SIM) and Hospital Information System (SIH/SUS). These are public microdata. This compilation is shared for research and education; please cite both the original source and this dataset, and check the Ministry of Health's terms of use for your purpose.\n\nSuggested citation: SANTANA, Arthur Teixeira Lima de. *Diabetes in Deaths and Hospital Admissions — Sergipe, Brazil (2015–2024)* [dataset]. Kaggle, 2026. Compiled from DATASUS/SIM and DATASUS/SIH-SUS microdata.\n\n---\n\n## Resumo em português\n\nMicrodados do **SIM** (declarações de óbito de residentes em Sergipe) e do **SIH/SUS** (AIH reduzida de internações em estabelecimentos de Sergipe), de **2015 a 2024**, consolidados em um arquivo Parquet por sistema. As bases contêm a população inteira de registros, com colunas de sinalização de diabetes mellitus (CID-10 E10–E14) por critério (causa básica, parte I e parte II da declaração de óbito; diagnóstico principal e secundários da internação). Todas as colunas foram tipadas (datas, inteiros, valores monetários e lógicos; códigos mantidos como texto), a idade foi decodificada em `IDADE_ANOS` e os campos que identificam pessoas (`CRM`, `GESTOR_CPF`, `INSC_PN`) e os textos livres foram retirados desta edição pública. O dicionário de variáveis (`data_dictionary.csv`) traz a descrição de cada coluna em inglês e em português, a partir dos dicionários oficiais do DATASUS.\n",
+  "expectedUpdateFrequency": "never",
+  "userSpecifiedSources": "- Brazil. Ministry of Health. DATASUS — Mortality Information System (SIM), files `SIM/CID10/DORES/DOSE<year>.dbc`, 2015–2024.\n- Brazil. Ministry of Health. DATASUS — Hospital Information System (SIH/SUS), files `SIHSUS/200801_/Dados/RDSE<yymm>.dbc`, 2015–2024.\n- Downloaded from the DATASUS FTP (ftp.datasus.gov.br) or its public HTTPS mirror maintained by Raphael Saldanha (Fiocruz) on 10 Dec 2026; MD5 of every file logged.\n- Code: https://github.com/TucoTeixeira/simsihconsolidadodiabetes",
+  "description": "# Diabetes in Deaths and Hospital Admissions — Sergipe, Brazil (2015–2024)\n\nRecord-level microdata from Brazil's public health information systems for the state of **Sergipe**, covering **10 years (2015–2024)**:\n\n| File | Source | Rows | Columns | Unit |\n|---|---|---|---|---|\n| `sim_obitos_sergipe_2015_2024.parquet` | **SIM** — Mortality Information System (death certificates) | 142,586 | 91 | one death of a Sergipe resident |\n| `sih_internacoes_sergipe_2015_2024.parquet` | **SIH/SUS** — Hospital Information System of the Brazilian public health system (AIH, reduced layout) | 1,000,143 | 111 | one hospital admission bill (AIH) in a Sergipe facility |\n| `data_dictionary.csv` | — | 202 | — | one row per column, in English and Portuguese |\n\nBoth files contain the **whole population** of records (not only diabetes cases) plus ready-made flags for diabetes mellitus (ICD-10 **E10–E14**), so you can compute proportions, compare diabetic and non-diabetic records, or ignore the flags and use the data for any other question.\n\n## What this dataset adds to the raw DATASUS files\n\nThe raw data are published by DATASUS as one compressed `.dbc` file per year (SIM) or per month (SIH), with every field stored as text. This dataset:\n\n- **consolidates** 10 yearly SIM files and 120 monthly SIH files into one Parquet file per system;\n- **types every column**: dates as `date`, counts as `integer`, monetary values as `float`, the SIH death indicator as `boolean`; codes (sex, municipality, ICD-10, CNES, procedures) stay as `string` because they are labels and many have leading zeros. Conversion was strict: the processing script stops if any non-empty value fails to convert, so no value was silently turned into null;\n- **types every month the same way**: the raw files are read with every field as text and each column is converted explicitly, so all 120 SIH months share one schema;\n- **decodes age** into `IDADE_ANOS` (completed years) for both systems — the raw age fields are composite codes;\n- **adds diabetes flags** for each case definition (see below);\n- **adds helper columns** for SIH: `CHAVE_PACIENTE` (approximate patient key) and `CONTINUACAO_INTERNACAO_LONGA` (long-stay continuation bills);\n- converts empty strings to null and the \"99 = unknown\" sentinel to null in `QTDFILVIVO`, `QTDFILMORT` and `SEMAGESTAC` (SIM).\n\n## Diabetes flags\n\n| System | Column | TRUE when ICD-10 E10–E14 appears in… |\n|---|---|---|\n| SIM | `DIABETES_CAUSA_BASICA` | the underlying cause of death (`CAUSABAS`) |\n| SIM | `DIABETES_PARTE1_LINHAS` | Part I of the certificate (`LINHAA`–`LINHAD`) |\n| SIM | `DIABETES_PARTE2_ASSOCIADA` | Part II, contributing causes (`LINHAII`) |\n| SIM | `DIABETES_QUALQUER` | any of the above |\n| SIH | `DIABETES_DIAG_PRINC` | the main diagnosis (`DIAG_PRINC`) |\n| SIH | `DIABETES_DIAG_SEC` | any secondary diagnosis (`DIAGSEC1`–`DIAGSEC9`) |\n| SIH | `DIABETES_QUALQUER` | either of the above |\n\nThe definition matters a lot for deaths: over 2015–2024, **21,294 deaths (14.9%)** mention diabetes anywhere on the certificate, but only **8,512 (40.0% of those)** have it as the underlying cause. For admissions, the main diagnosis alone captures **96.3%** of the **11,713** admissions that mention diabetes.\n\n| Year | Deaths | mentioning diabetes | % | Admissions | mentioning diabetes | % |\n|---|---|---|---|---|---|---|\n| 2015 | 13,453 | 1,855 | 13.8 | 95,858 | 1,057 | 1.1 |\n| 2016 | 13,516 | 1,868 | 13.8 | 95,004 | 1,148 | 1.2 |\n| 2017 | 13,321 | 2,043 | 15.3 | 92,607 | 1,194 | 1.3 |\n| 2018 | 13,024 | 1,786 | 13.7 | 94,777 | 1,255 | 1.3 |\n| 2019 | 13,473 | 1,831 | 13.6 | 94,923 | 1,032 | 1.1 |\n| 2020 | 15,793 | 2,592 | 16.4 | 86,664 | 1,252 | 1.4 |\n| 2021 | 16,675 | 2,694 | 16.2 | 95,533 | 1,187 | 1.2 |\n| 2022 | 14,791 | 2,388 | 16.1 | 107,788 | 1,060 | 1.0 |\n| 2023 | 14,087 | 2,102 | 14.9 | 116,500 | 1,134 | 1.0 |\n| 2024 | 14,453 | 2,135 | 14.8 | 120,489 | 1,394 | 1.2 |\n\n## Quick start\n\nPython:\n\n```python\nimport pandas as pd\n\nsim = pd.read_parquet(\"sim_obitos_sergipe_2015_2024.parquet\")\nsim_diabetes = sim[sim[\"DIABETES_QUALQUER\"]]\nsim[\"DTOBITO\"] = pd.to_datetime(sim[\"DTOBITO\"])  # date32 is read as Python date objects\n```\n\nR:\n\n```r\nlibrary(arrow); library(dplyr)\n\nsih <- read_parquet(\"sih_internacoes_sergipe_2015_2024.parquet\")\nsih_diabetes <- sih |> filter(DIABETES_QUALQUER)\n```\n\nA getting-started notebook reproduces the table above, the case-definition comparison and basic age and outcome summaries.\n\n## Caveats — read before analysing\n\n- **Coverage differs between files.** SIM rows are deaths of **residents** of Sergipe, wherever they occurred (`CODMUNOCOR` can be outside the state). SIH rows are admissions **in facilities located in** Sergipe, whatever the patient's residence (`MUNIC_RES`).\n- **SIH rows are bills, not patients.** `N_AIH` identifies the admission bill. Long stays produce one bill per month (`IDENT = 5`, flagged in `CONTINUACAO_INTERNACAO_LONGA`). Public SIH data have no patient identifier: `CPF_AUT` is always empty. `CHAVE_PACIENTE` (birth date + sex + municipality of residence) is only an approximation and can merge different people.\n- **Age.** Use `IDADE_ANOS`. In SIM, the official PDF layout lists the age units incorrectly; the coding used here (0 minutes, 1 hours, 2 days, 3 months, 4 years, 5 = 100 + years) was verified against birth and death dates. `IDADE_ANOS` matches the age computed from the dates in 100% of SIM records and in 99.74% of SIH records (99.93% within one year).\n- **Sex codes differ:** SIM uses 1 male / 2 female; SIH uses 1 male / 3 female.\n- **Zeroed fields.** Several SIH fields are always zero in the public files (`UTI_MES_IN`, `VAL_SADT`, `RUBRICA`, …) and `DIAG_SECUN` has been filled with zeros since 2015; they are kept for layout fidelity and marked in the dictionary.\n- **Layout change.** SIM dropped the attending physician's registration number (`CRM`) from 2019 on; it is not included in this dataset.\n- **Code lists.** The dictionary gives code meanings where the official layout documents them. Some SIH code lists (e.g. `RACA_COR`, `CAR_INT`, `COBRANCA`) are not in the layout document and are left undecoded.\n\n## Columns removed from the public edition\n\nBesides columns that are empty in 100% of rows (`ESTABDESCR`, `CB_PRE`, `NUDIASINF`, `FONTESINF` in SIM; `NUM_PROC`, `CPF_AUT`, `GESTOR_DT`, `INFEHOSP`, `DIAGSEC8`, `DIAGSEC9` in SIH), the following were removed because they identify individual people or are free text:\n\n- `CRM` (SIM): professional registration of the certifying physician;\n- `GESTOR_CPF` (SIH): taxpayer ID of the official who authorised the bill;\n- `INSC_PN` (SIH): prenatal-programme registration number;\n- `AUD_JUST`, `SIS_JUST` (SIH): free-text justifications.\n\nThe remaining record-level fields (dates of birth and death, sex, municipality, postal code in SIH) are the same ones DATASUS publishes openly.\n\n## Provenance\n\n- Source: DATASUS FTP (`ftp.datasus.gov.br`) — `SIM/CID10/DORES` (DO files, by residence) and `SIHSUS/200801_/Dados` (RD files).\n- Download: `baixar_datasus.py` fetches each `.dbc` file from the DATASUS FTP server or, when the FTP is unreachable (it only accepts connections from Brazil), from the public HTTPS mirror of the same folder tree maintained by Raphael Saldanha (Fiocruz), and converts it with `pyreaddbc` + `dbfread`. The source and MD5 of every file are logged. The current files were collected on 10 Dec 2026 and match the yearly record counts of the first collection (Sep–Oct 2026). DATASUS may revise past files; later downloads can differ slightly.\n- Processing: R 4.5 (`arrow`, `dplyr`). The download script (`baixar_datasus.py`) and the processing script (`tratamento_consolidacao.R`) are included for transparency; they use the author's local folder layout.\n\n## Source, citation and licence\n\nOriginal data: Brazil, Ministry of Health, Department of Informatics of the Unified Health System (DATASUS) — Mortality Information System (SIM) and Hospital Information System (SIH/SUS). These are public microdata. This compilation (processing, typing, flags, documentation and code) is released under the [Creative Commons Attribution 4.0 International licence (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/): you may share and adapt it for any purpose, including commercial, as long as you give appropriate credit. Please cite both the original source and this dataset.\n\nSuggested citation: SANTANA, Arthur Teixeira Lima de. *Diabetes in Deaths and Hospital Admissions — Sergipe, Brazil (2015–2024)* [dataset]. Kaggle, 2026. Compiled from DATASUS/SIM and DATASUS/SIH-SUS microdata.\n\n---\n\n## Resumo em português\n\nMicrodados do **SIM** (declarações de óbito de residentes em Sergipe) e do **SIH/SUS** (AIH reduzida de internações em estabelecimentos de Sergipe), de **2015 a 2024**, consolidados em um arquivo Parquet por sistema. As bases contêm a população inteira de registros, com colunas de sinalização de diabetes mellitus (CID-10 E10–E14) por critério (causa básica, parte I e parte II da declaração de óbito; diagnóstico principal e secundários da internação). Todas as colunas foram tipadas (datas, inteiros, valores monetários e lógicos; códigos mantidos como texto), a idade foi decodificada em `IDADE_ANOS` e os campos que identificam pessoas (`CRM`, `GESTOR_CPF`, `INSC_PN`) e os textos livres foram retirados desta edição pública. O dicionário de variáveis (`data_dictionary.csv`) traz a descrição de cada coluna em inglês e em português, a partir dos dicionários oficiais do DATASUS.\n",
   "resources": [
     {
       "path": "sim_obitos_sergipe_2015_2024.parquet",
-      "description": "SIM death certificates of Sergipe residents, 2015-2024, typed, with diabetes flags (142,586 rows x 91 columns)"
+      "description": "SIM death certificates of Sergipe residents, 2015-2024, typed, with diabetes flags (142,586 rows x 91 columns)",
+      "schema": {
+        "fields": [
+          {
+            "name": "ANO_ARQUIVO",
+            "description": "Year of the source file (DOSE<year>), derived from the file name",
+            "type": "numeric"
+          },
+          {
+            "name": "CONTADOR",
+            "description": "Record counter in the source file (Not described in the official layout)",
+            "type": "numeric"
+          },
+          {
+            "name": "ORIGEM",
+            "description": "Origin of the record. Values: 1 Oracle; 2 state database via FTP; 3 SEADE; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "TIPOBITO",
+            "description": "Type of death. Values: 1 fetal; 2 non-fetal",
+            "type": "string"
+          },
+          {
+            "name": "DTOBITO",
+            "description": "Date of death",
+            "type": "datetime"
+          },
+          {
+            "name": "HORAOBITO",
+            "description": "Time of death (hhmm, 24 h)",
+            "type": "string"
+          },
+          {
+            "name": "NATURAL",
+            "description": "Place of birth (country/state code)",
+            "type": "string"
+          },
+          {
+            "name": "CODMUNNATU",
+            "description": "Municipality of birth (IBGE code)",
+            "type": "string"
+          },
+          {
+            "name": "DTNASC",
+            "description": "Date of birth",
+            "type": "datetime"
+          },
+          {
+            "name": "IDADE",
+            "description": "Age, composite code: first digit = unit, last two digits = quantity. Use IDADE_ANOS for age in years. Values: Unit (verified against DTNASC/DTOBITO; the official PDF differs): 0 minutes; 1 hours; 2 days; 3 months; 4 years; 5 = 100 + quantity years; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "SEXO",
+            "description": "Sex. Values: 1 male; 2 female; 0 or 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "RACACOR",
+            "description": "Race/skin colour. Values: 1 White; 2 Black; 3 Asian (amarela); 4 Brown (parda); 5 Indigenous",
+            "type": "string"
+          },
+          {
+            "name": "ESTCIV",
+            "description": "Marital status. Values: 1 single; 2 married; 3 widowed; 4 legally separated/divorced; 5 stable union; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "ESC",
+            "description": "Schooling in years. Values: 1 none; 2 1-3 years; 3 4-7 years; 4 8-11 years; 5 12+ years; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "ESC2010",
+            "description": "Schooling level (2010 form). Values: 0 none; 1 elementary I (1st-4th grade); 2 elementary II (5th-8th grade); 3 high school; 4 incomplete higher education; 5 complete higher education; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "SERIESCFAL",
+            "description": "Last school grade completed. Values: 1 to 8",
+            "type": "string"
+          },
+          {
+            "name": "OCUP",
+            "description": "Usual occupation (CBO 2002 code)",
+            "type": "string"
+          },
+          {
+            "name": "CODMUNRES",
+            "description": "Municipality of residence (IBGE code)",
+            "type": "string"
+          },
+          {
+            "name": "LOCOCOR",
+            "description": "Place of death. Values: 1 hospital; 2 other health facility; 3 home; 4 public road; 5 other; 6 indigenous village; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "CODESTAB",
+            "description": "Health facility where death occurred (CNES code)",
+            "type": "string"
+          },
+          {
+            "name": "CODMUNOCOR",
+            "description": "Municipality where death occurred (IBGE code)",
+            "type": "string"
+          },
+          {
+            "name": "IDADEMAE",
+            "description": "Mother's age in years (fetal/infant deaths)",
+            "type": "numeric"
+          },
+          {
+            "name": "ESCMAE",
+            "description": "Mother's schooling in years. Values: 1 none; 2 1-3 years; 3 4-7 years; 4 8-11 years; 5 12+ years; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "ESCMAE2010",
+            "description": "Mother's schooling level (2010 form). Values: 0 none; 1 elementary I (1st-4th grade); 2 elementary II (5th-8th grade); 3 high school; 4 incomplete higher education; 5 complete higher education; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "SERIESCMAE",
+            "description": "Mother's last school grade completed. Values: 1 to 8",
+            "type": "string"
+          },
+          {
+            "name": "OCUPMAE",
+            "description": "Mother's usual occupation (CBO 2002 code)",
+            "type": "string"
+          },
+          {
+            "name": "QTDFILVIVO",
+            "description": "Mother's number of live-born children. Values: 99 (unknown) converted to null",
+            "type": "numeric"
+          },
+          {
+            "name": "QTDFILMORT",
+            "description": "Mother's number of dead children (fetal losses/abortions). Values: 99 (unknown) converted to null",
+            "type": "numeric"
+          },
+          {
+            "name": "GRAVIDEZ",
+            "description": "Type of pregnancy. Values: 1 single; 2 twin; 3 triplet or more; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "SEMAGESTAC",
+            "description": "Weeks of gestation. Values: 99 (unknown) converted to null",
+            "type": "numeric"
+          },
+          {
+            "name": "GESTACAO",
+            "description": "Gestation band (old form). Values: 1 <22 weeks; 2 22-27; 3 28-31; 4 32-36; 5 37-41; 6 42+",
+            "type": "string"
+          },
+          {
+            "name": "PARTO",
+            "description": "Type of delivery. Values: 1 vaginal; 2 caesarean; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "OBITOPARTO",
+            "description": "Death relative to delivery. Values: 1 before; 2 during; 3 after; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "PESO",
+            "description": "Birth weight in grams",
+            "type": "numeric"
+          },
+          {
+            "name": "TPMORTEOCO",
+            "description": "When the death occurred (women of childbearing age). Values: 1 pregnancy; 2 delivery; 3 abortion; 4 up to 42 days after delivery; 5 43 days to 1 year after; 8 none of these; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "OBITOGRAV",
+            "description": "Death during pregnancy. Values: 1 yes; 2 no; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "OBITOPUERP",
+            "description": "Death in the puerperium. Values: 1 yes, up to 42 days after delivery; 2 yes, 43 days to 1 year; 3 no; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "ASSISTMED",
+            "description": "Received medical care during the illness that caused death. Values: 1 yes; 2 no; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "EXAME",
+            "description": "Examination performed. Values: 1 yes; 2 no; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "CIRURGIA",
+            "description": "Surgery performed. Values: 1 yes; 2 no; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "NECROPSIA",
+            "description": "Autopsy performed. Values: 1 yes; 2 no; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "LINHAA",
+            "description": "Death certificate Part I, line A (immediate cause); ICD-10 codes, each preceded by '*'",
+            "type": "string"
+          },
+          {
+            "name": "LINHAB",
+            "description": "Death certificate Part I, line B (antecedent cause); ICD-10 codes, each preceded by '*'",
+            "type": "string"
+          },
+          {
+            "name": "LINHAC",
+            "description": "Death certificate Part I, line C (antecedent cause); ICD-10 codes, each preceded by '*'",
+            "type": "string"
+          },
+          {
+            "name": "LINHAD",
+            "description": "Death certificate Part I, line D (underlying cause as reported); ICD-10 codes, each preceded by '*'",
+            "type": "string"
+          },
+          {
+            "name": "LINHAII",
+            "description": "Death certificate Part II (contributing causes); ICD-10 codes, each preceded by '*'",
+            "type": "string"
+          },
+          {
+            "name": "CAUSABAS",
+            "description": "Underlying cause of death (ICD-10, no dot: E149 = E14.9)",
+            "type": "string"
+          },
+          {
+            "name": "COMUNSVOIM",
+            "description": "Municipality of the death verification service (SVO) or forensic institute (IML)",
+            "type": "string"
+          },
+          {
+            "name": "DTATESTADO",
+            "description": "Date the death certificate was signed",
+            "type": "datetime"
+          },
+          {
+            "name": "CIRCOBITO",
+            "description": "Type of violent death. Values: 1 accident; 2 suicide; 3 homicide; 4 other; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "ACIDTRAB",
+            "description": "Work-related accident. Values: 1 yes; 2 no; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "FONTE",
+            "description": "Information source for CIRCOBITO and ACIDTRAB. Values: 1 police report; 2 hospital; 3 family; 4 other; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "NUMEROLOTE",
+            "description": "Batch number",
+            "type": "string"
+          },
+          {
+            "name": "TPPOS",
+            "description": "Death investigated. Values: S yes; N no (the official PDF lists 1/2, the data uses S/N)",
+            "type": "string"
+          },
+          {
+            "name": "DTINVESTIG",
+            "description": "Date of the death investigation",
+            "type": "datetime"
+          },
+          {
+            "name": "CAUSABAS_O",
+            "description": "Underlying cause before automatic reselection",
+            "type": "string"
+          },
+          {
+            "name": "DTCADASTRO",
+            "description": "Date the record was entered",
+            "type": "datetime"
+          },
+          {
+            "name": "ATESTANTE",
+            "description": "Certifying physician. Values: 1 attending; 2 substitute; 3 IML; 4 SVO; 5 other",
+            "type": "string"
+          },
+          {
+            "name": "STCODIFICA",
+            "description": "Coding installation status. Values: S yes; N no",
+            "type": "string"
+          },
+          {
+            "name": "CODIFICADO",
+            "description": "Form coded. Values: S yes; N no",
+            "type": "string"
+          },
+          {
+            "name": "VERSAOSIST",
+            "description": "System version",
+            "type": "string"
+          },
+          {
+            "name": "VERSAOSCB",
+            "description": "Underlying-cause selector version",
+            "type": "string"
+          },
+          {
+            "name": "FONTEINV",
+            "description": "Investigation source. Values: 1 maternal/infant death committee; 2 home visit/family interview; 3 health facility/medical record; 4 linked databases; 5 SVO; 6 IML; 7 other; 8 multiple; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "DTRECEBIM",
+            "description": "Date received",
+            "type": "datetime"
+          },
+          {
+            "name": "ATESTADO",
+            "description": "ICD-10 codes as written on the certificate",
+            "type": "string"
+          },
+          {
+            "name": "DTRECORIGA",
+            "description": "Original date received",
+            "type": "datetime"
+          },
+          {
+            "name": "CAUSAMAT",
+            "description": "ICD-10 of the external cause associated with a maternal cause",
+            "type": "string"
+          },
+          {
+            "name": "ESCMAEAGR1",
+            "description": "Mother's aggregated schooling (2010 form). Values: 00 none; 01 elementary I incomplete; 02 elementary I complete; 03 elementary II incomplete; 04 elementary II complete; 05 high school incomplete; 06 high school complete; 07 higher education incomplete; 08 higher education complete; 09 unknown; 10 elementary I incomplete or unspecified; 11 elementary II incomplete or unspecified; 12 high school incomplete or unspecified",
+            "type": "string"
+          },
+          {
+            "name": "ESCFALAGR1",
+            "description": "Deceased's aggregated schooling (2010 form). Values: 00 none; 01 elementary I incomplete; 02 elementary I complete; 03 elementary II incomplete; 04 elementary II complete; 05 high school incomplete; 06 high school complete; 07 higher education incomplete; 08 higher education complete; 09 unknown; 10 elementary I incomplete or unspecified; 11 elementary II incomplete or unspecified; 12 high school incomplete or unspecified",
+            "type": "string"
+          },
+          {
+            "name": "STDOEPIDEM",
+            "description": "Epidemiological death certificate status. Values: 1 yes; 0 no",
+            "type": "string"
+          },
+          {
+            "name": "STDONOVA",
+            "description": "New death certificate form status. Values: 1 yes; 0 no",
+            "type": "string"
+          },
+          {
+            "name": "DIFDATA",
+            "description": "Days between the date of death and the original receipt date",
+            "type": "numeric"
+          },
+          {
+            "name": "NUDIASOBCO",
+            "description": "Days between death and conclusion of the investigation",
+            "type": "numeric"
+          },
+          {
+            "name": "NUDIASOBIN",
+            "description": "Number of days (investigation-related) (Not described in the official layout)",
+            "type": "numeric"
+          },
+          {
+            "name": "DTCADINV",
+            "description": "Date the investigation was entered",
+            "type": "datetime"
+          },
+          {
+            "name": "TPOBITOCOR",
+            "description": "Timing of death after investigation. Values: 1 pregnancy; 2 abortion; 3 after abortion; 4 delivery or up to 1 h after; 5 puerperium up to 42 days; 6 43 days to 1 year after delivery; 7 not identified; 8 more than 1 year after delivery; 9 none of these; empty = not investigated",
+            "type": "string"
+          },
+          {
+            "name": "DTCONINV",
+            "description": "Date the investigation was concluded",
+            "type": "datetime"
+          },
+          {
+            "name": "FONTES",
+            "description": "Sources used in the investigation (6 flags: S filled, X empty)",
+            "type": "string"
+          },
+          {
+            "name": "TPRESGINFO",
+            "description": "Whether the investigation recovered or corrected information. Values: 01 no change; 02 new information recovered; 03 original causes corrected",
+            "type": "string"
+          },
+          {
+            "name": "TPNIVELINV",
+            "description": "Investigating level. Values: E state; R regional; M municipal",
+            "type": "string"
+          },
+          {
+            "name": "DTCADINF",
+            "description": "Date of the investigation record (when filled, the investigation took place)",
+            "type": "datetime"
+          },
+          {
+            "name": "MORTEPARTO",
+            "description": "Death relative to delivery, after investigation. Values: 1 before; 2 during; 3 after; 9 unknown",
+            "type": "string"
+          },
+          {
+            "name": "DTCONCASO",
+            "description": "Case conclusion date",
+            "type": "datetime"
+          },
+          {
+            "name": "ALTCAUSA",
+            "description": "Cause of death changed after investigation. Values: 1 yes; 2 no",
+            "type": "string"
+          },
+          {
+            "name": "DIABETES_CAUSA_BASICA",
+            "description": "Derived. TRUE if CAUSABAS is ICD-10 E10-E14",
+            "type": "boolean"
+          },
+          {
+            "name": "DIABETES_PARTE1_LINHAS",
+            "description": "Derived. TRUE if any of LINHAA-LINHAD contains ICD-10 E10-E14",
+            "type": "boolean"
+          },
+          {
+            "name": "DIABETES_PARTE2_ASSOCIADA",
+            "description": "Derived. TRUE if LINHAII contains ICD-10 E10-E14",
+            "type": "boolean"
+          },
+          {
+            "name": "DIABETES_QUALQUER",
+            "description": "Derived. TRUE if any of the three flags above is TRUE (any mention of diabetes)",
+            "type": "boolean"
+          },
+          {
+            "name": "CAUSA_ASSOCIADA_1",
+            "description": "Derived. First ICD-10 code in LINHAII",
+            "type": "string"
+          },
+          {
+            "name": "CAUSA_ASSOCIADA_2",
+            "description": "Derived. Second ICD-10 code in LINHAII",
+            "type": "string"
+          },
+          {
+            "name": "IDADE_ANOS",
+            "description": "Derived. Age in completed years decoded from IDADE (0 under one year; null if unknown)",
+            "type": "numeric"
+          }
+        ]
+      }
     },
     {
       "path": "sih_internacoes_sergipe_2015_2024.parquet",
-      "description": "SIH/SUS hospital admission bills (AIH) in Sergipe facilities, 2015-2024, typed, with diabetes flags (1,000,143 rows x 111 columns)"
+      "description": "SIH/SUS hospital admission bills (AIH) in Sergipe facilities, 2015-2024, typed, with diabetes flags (1,000,143 rows x 111 columns)",
+      "schema": {
+        "fields": [
+          {
+            "name": "UF_ZI",
+            "description": "Managing municipality",
+            "type": "string"
+          },
+          {
+            "name": "ANO_CMPT",
+            "description": "Processing (competence) year of the AIH",
+            "type": "numeric"
+          },
+          {
+            "name": "MES_CMPT",
+            "description": "Processing (competence) month of the AIH",
+            "type": "numeric"
+          },
+          {
+            "name": "ESPEC",
+            "description": "Bed specialty",
+            "type": "string"
+          },
+          {
+            "name": "CGC_HOSP",
+            "description": "Facility CNPJ (company registry number)",
+            "type": "string"
+          },
+          {
+            "name": "N_AIH",
+            "description": "AIH (hospital admission authorisation) number. Identifies the admission bill, not the patient",
+            "type": "string"
+          },
+          {
+            "name": "IDENT",
+            "description": "AIH type. Values: 1 regular; 5 long stay (one AIH per month while the patient remains admitted)",
+            "type": "string"
+          },
+          {
+            "name": "CEP",
+            "description": "Patient's postal code",
+            "type": "string"
+          },
+          {
+            "name": "MUNIC_RES",
+            "description": "Patient's municipality of residence (IBGE code)",
+            "type": "string"
+          },
+          {
+            "name": "NASC",
+            "description": "Patient's date of birth",
+            "type": "datetime"
+          },
+          {
+            "name": "SEXO",
+            "description": "Patient's sex. Values: 1 male; 3 female",
+            "type": "string"
+          },
+          {
+            "name": "UTI_MES_IN",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "UTI_MES_AN",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "UTI_MES_AL",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "UTI_MES_TO",
+            "description": "ICU days in the month",
+            "type": "numeric"
+          },
+          {
+            "name": "MARCA_UTI",
+            "description": "Type of ICU used",
+            "type": "string"
+          },
+          {
+            "name": "UTI_INT_IN",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "UTI_INT_AN",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "UTI_INT_AL",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "UTI_INT_TO",
+            "description": "Intermediate care unit daily stays",
+            "type": "numeric"
+          },
+          {
+            "name": "DIAR_ACOM",
+            "description": "Companion daily stays",
+            "type": "numeric"
+          },
+          {
+            "name": "QT_DIARIAS",
+            "description": "Number of daily stays",
+            "type": "numeric"
+          },
+          {
+            "name": "PROC_SOLIC",
+            "description": "Requested procedure (SUS procedure table code)",
+            "type": "string"
+          },
+          {
+            "name": "PROC_REA",
+            "description": "Performed procedure (SUS procedure table code)",
+            "type": "string"
+          },
+          {
+            "name": "VAL_SH",
+            "description": "Hospital services amount (BRL)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_SP",
+            "description": "Professional services amount (BRL)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_SADT",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_RN",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_ACOMP",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_ORTP",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_SANGUE",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_SADTSR",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_TRANSP",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_OBSANG",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_PED1AC",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_TOT",
+            "description": "Total AIH amount (BRL)",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_UTI",
+            "description": "ICU amount (BRL)",
+            "type": "numeric"
+          },
+          {
+            "name": "US_TOT",
+            "description": "Total amount in US dollars",
+            "type": "numeric"
+          },
+          {
+            "name": "DT_INTER",
+            "description": "Admission date",
+            "type": "datetime"
+          },
+          {
+            "name": "DT_SAIDA",
+            "description": "Discharge date",
+            "type": "datetime"
+          },
+          {
+            "name": "DIAG_PRINC",
+            "description": "Main diagnosis (ICD-10, no dot)",
+            "type": "string"
+          },
+          {
+            "name": "DIAG_SECUN",
+            "description": "Legacy secondary diagnosis; filled with zeros since Jan 2015. Use DIAGSEC1-DIAGSEC7",
+            "type": "string"
+          },
+          {
+            "name": "COBRANCA",
+            "description": "Reason for discharge or stay",
+            "type": "string"
+          },
+          {
+            "name": "NATUREZA",
+            "description": "Hospital legal nature (content only until May 2012)",
+            "type": "string"
+          },
+          {
+            "name": "NAT_JUR",
+            "description": "Facility legal nature (CONCLA classification)",
+            "type": "string"
+          },
+          {
+            "name": "GESTAO",
+            "description": "Hospital management type",
+            "type": "string"
+          },
+          {
+            "name": "RUBRICA",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "IND_VDRL",
+            "description": "VDRL test indicator",
+            "type": "string"
+          },
+          {
+            "name": "MUNIC_MOV",
+            "description": "Municipality of the facility (IBGE code)",
+            "type": "string"
+          },
+          {
+            "name": "COD_IDADE",
+            "description": "Unit of IDADE. Values: 2 days; 3 months; 4 years; 5 = 100 + IDADE years",
+            "type": "string"
+          },
+          {
+            "name": "IDADE",
+            "description": "Age quantity (unit in COD_IDADE). Use IDADE_ANOS for age in years",
+            "type": "numeric"
+          },
+          {
+            "name": "DIAS_PERM",
+            "description": "Length of stay in days",
+            "type": "numeric"
+          },
+          {
+            "name": "MORTE",
+            "description": "Death during the admission. Values: TRUE / FALSE (source: 1 / 0)",
+            "type": "boolean"
+          },
+          {
+            "name": "NACIONAL",
+            "description": "Patient's nationality code",
+            "type": "string"
+          },
+          {
+            "name": "CAR_INT",
+            "description": "Admission character (elective/urgency etc.)",
+            "type": "string"
+          },
+          {
+            "name": "TOT_PT_SP",
+            "description": "Zeroed field in the public files (always 0)",
+            "type": "numeric"
+          },
+          {
+            "name": "HOMONIMO",
+            "description": "Indicates the patient may be a namesake of another AIH's patient",
+            "type": "string"
+          },
+          {
+            "name": "NUM_FILHOS",
+            "description": "Patient's number of children",
+            "type": "numeric"
+          },
+          {
+            "name": "INSTRU",
+            "description": "Patient's education level",
+            "type": "string"
+          },
+          {
+            "name": "CID_NOTIF",
+            "description": "Notification ICD-10",
+            "type": "string"
+          },
+          {
+            "name": "CONTRACEP1",
+            "description": "Contraceptive type used",
+            "type": "string"
+          },
+          {
+            "name": "CONTRACEP2",
+            "description": "Second contraceptive type used",
+            "type": "string"
+          },
+          {
+            "name": "GESTRISCO",
+            "description": "High-risk pregnancy indicator",
+            "type": "string"
+          },
+          {
+            "name": "SEQ_AIH5",
+            "description": "Long-stay (AIH type 5) sequence",
+            "type": "string"
+          },
+          {
+            "name": "CBOR",
+            "description": "Patient's occupation (CBO)",
+            "type": "string"
+          },
+          {
+            "name": "CNAER",
+            "description": "Work-accident code",
+            "type": "string"
+          },
+          {
+            "name": "VINCPREV",
+            "description": "Social security link",
+            "type": "string"
+          },
+          {
+            "name": "GESTOR_COD",
+            "description": "Reason the health manager authorised the AIH",
+            "type": "string"
+          },
+          {
+            "name": "GESTOR_TP",
+            "description": "Health manager type",
+            "type": "string"
+          },
+          {
+            "name": "CNES",
+            "description": "Hospital CNES code",
+            "type": "string"
+          },
+          {
+            "name": "CNPJ_MANT",
+            "description": "Maintaining entity CNPJ",
+            "type": "string"
+          },
+          {
+            "name": "CID_ASSO",
+            "description": "Cause ICD-10 (zeros in the public files)",
+            "type": "string"
+          },
+          {
+            "name": "CID_MORTE",
+            "description": "Death ICD-10 (zeros in this period)",
+            "type": "string"
+          },
+          {
+            "name": "COMPLEX",
+            "description": "Complexity",
+            "type": "string"
+          },
+          {
+            "name": "FINANC",
+            "description": "Funding type",
+            "type": "string"
+          },
+          {
+            "name": "FAEC_TP",
+            "description": "FAEC funding subtype",
+            "type": "string"
+          },
+          {
+            "name": "REGCT",
+            "description": "Contractual rule",
+            "type": "string"
+          },
+          {
+            "name": "RACA_COR",
+            "description": "Patient's race/skin colour. Values: Codes not listed in the official layout document",
+            "type": "string"
+          },
+          {
+            "name": "ETNIA",
+            "description": "Patient's ethnicity, if indigenous",
+            "type": "string"
+          },
+          {
+            "name": "SEQUENCIA",
+            "description": "AIH sequence number within the batch",
+            "type": "numeric"
+          },
+          {
+            "name": "REMESSA",
+            "description": "Batch identifier",
+            "type": "string"
+          },
+          {
+            "name": "VAL_SH_FED",
+            "description": "Federal complement for hospital services (BRL), included in VAL_TOT",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_SP_FED",
+            "description": "Federal complement for professional services (BRL), included in VAL_TOT",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_SH_GES",
+            "description": "State/municipal complement for hospital services (BRL), included in VAL_TOT",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_SP_GES",
+            "description": "State/municipal complement for professional services (BRL), included in VAL_TOT",
+            "type": "numeric"
+          },
+          {
+            "name": "VAL_UCI",
+            "description": "UCI amount (BRL)",
+            "type": "numeric"
+          },
+          {
+            "name": "MARCA_UCI",
+            "description": "Type of UCI used",
+            "type": "string"
+          },
+          {
+            "name": "DIAGSEC1",
+            "description": "Secondary diagnosis 1 (ICD-10)",
+            "type": "string"
+          },
+          {
+            "name": "DIAGSEC2",
+            "description": "Secondary diagnosis 2 (ICD-10)",
+            "type": "string"
+          },
+          {
+            "name": "DIAGSEC3",
+            "description": "Secondary diagnosis 3 (ICD-10)",
+            "type": "string"
+          },
+          {
+            "name": "DIAGSEC4",
+            "description": "Secondary diagnosis 4 (ICD-10)",
+            "type": "string"
+          },
+          {
+            "name": "DIAGSEC5",
+            "description": "Secondary diagnosis 5 (ICD-10)",
+            "type": "string"
+          },
+          {
+            "name": "DIAGSEC6",
+            "description": "Secondary diagnosis 6 (ICD-10)",
+            "type": "string"
+          },
+          {
+            "name": "DIAGSEC7",
+            "description": "Secondary diagnosis 7 (ICD-10)",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC1",
+            "description": "Type of secondary diagnosis 1",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC2",
+            "description": "Type of secondary diagnosis 2",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC3",
+            "description": "Type of secondary diagnosis 3",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC4",
+            "description": "Type of secondary diagnosis 4",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC5",
+            "description": "Type of secondary diagnosis 5",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC6",
+            "description": "Type of secondary diagnosis 6",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC7",
+            "description": "Type of secondary diagnosis 7",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC8",
+            "description": "Type of secondary diagnosis 8",
+            "type": "string"
+          },
+          {
+            "name": "TPDISEC9",
+            "description": "Type of secondary diagnosis 9",
+            "type": "string"
+          },
+          {
+            "name": "ANO_ARQUIVO",
+            "description": "Year of the source file (RDSE<yymm>), derived from the file name; equals ANO_CMPT in every row",
+            "type": "numeric"
+          },
+          {
+            "name": "MES_ARQUIVO",
+            "description": "Month of the source file, derived from the file name; equals MES_CMPT in every row",
+            "type": "numeric"
+          },
+          {
+            "name": "DIABETES_DIAG_PRINC",
+            "description": "Derived. TRUE if DIAG_PRINC is ICD-10 E10-E14",
+            "type": "boolean"
+          },
+          {
+            "name": "DIABETES_DIAG_SEC",
+            "description": "Derived. TRUE if any DIAGSEC1-DIAGSEC9 is ICD-10 E10-E14",
+            "type": "boolean"
+          },
+          {
+            "name": "DIABETES_QUALQUER",
+            "description": "Derived. TRUE if either flag above is TRUE (any mention of diabetes)",
+            "type": "boolean"
+          },
+          {
+            "name": "CHAVE_PACIENTE",
+            "description": "Derived. Approximate patient key NASC_SEXO_MUNIC_RES (birth date yyyymmdd, sex, municipality). Public SIH has no patient identifier; collisions are possible",
+            "type": "string"
+          },
+          {
+            "name": "CONTINUACAO_INTERNACAO_LONGA",
+            "description": "Derived. TRUE when IDENT = 5 (continuation of a long-stay admission, not a readmission)",
+            "type": "boolean"
+          },
+          {
+            "name": "IDADE_ANOS",
+            "description": "Derived. Age in completed years decoded from COD_IDADE and IDADE (0 under one year)",
+            "type": "numeric"
+          }
+        ]
+      }
     },
     {
       "path": "data_dictionary.csv",

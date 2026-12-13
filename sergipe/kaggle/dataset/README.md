@@ -101,7 +101,7 @@ The remaining record-level fields (dates of birth and death, sex, municipality, 
 
 ## Source, citation and licence
 
-Original data: Brazil, Ministry of Health, Department of Informatics of the Unified Health System (DATASUS) — Mortality Information System (SIM) and Hospital Information System (SIH/SUS). These are public microdata. This compilation is shared for research and education; please cite both the original source and this dataset, and check the Ministry of Health's terms of use for your purpose.
+Original data: Brazil, Ministry of Health, Department of Informatics of the Unified Health System (DATASUS) — Mortality Information System (SIM) and Hospital Information System (SIH/SUS). These are public microdata. This compilation (processing, typing, flags, documentation and code) is released under the [Creative Commons Attribution 4.0 International licence (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/): you may share and adapt it for any purpose, including commercial, as long as you give appropriate credit. Please cite both the original source and this dataset.
 
 Suggested citation: SANTANA, Arthur Teixeira Lima de. *Diabetes in Deaths and Hospital Admissions — Sergipe, Brazil (2015–2024)* [dataset]. Kaggle, 2026. Compiled from DATASUS/SIM and DATASUS/SIH-SUS microdata.
 

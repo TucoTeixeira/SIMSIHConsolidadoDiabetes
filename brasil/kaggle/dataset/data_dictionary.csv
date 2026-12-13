@@ -1,0 +1,207 @@
+files,column,type,description_en,description_pt,values_notes
+sim_obitos_brasil_<ano>.parquet,CONTADOR,integer,Record counter in the source file (Not described in the official layout),Contador do registro no arquivo de origem (Não descrito no leiaute oficial),
+sim_obitos_brasil_<ano>.parquet,ORIGEM,string,Origin of the record,Origem do registro,1 Oracle; 2 state database via FTP; 3 SEADE; 9 unknown
+sim_obitos_brasil_<ano>.parquet,TIPOBITO,string,Type of death,Tipo do óbito,1 fetal; 2 non-fetal
+sim_obitos_brasil_<ano>.parquet,DTOBITO,date,Date of death,Data do óbito,
+sim_obitos_brasil_<ano>.parquet,HORAOBITO,string,"Time of death (hhmm, 24 h)","Horário do óbito (hhmm, 24 h)",
+sim_obitos_brasil_<ano>.parquet,NATURAL,string,Place of birth (country/state code),Naturalidade (código de país/UF),
+sim_obitos_brasil_<ano>.parquet,CODMUNNATU,string,Municipality of birth (IBGE code),Município de naturalidade (código IBGE),
+sim_obitos_brasil_<ano>.parquet,DTNASC,date,Date of birth,Data de nascimento,
+sim_obitos_brasil_<ano>.parquet,IDADE,string,"Age, composite code: first digit = unit, last two digits = quantity. Use IDADE_ANOS for age in years","Idade em código composto: 1º dígito = unidade, 2 últimos = quantidade. Usar IDADE_ANOS para idade em anos",Unit (verified against DTNASC/DTOBITO; the official PDF differs): 0 minutes; 1 hours; 2 days; 3 months; 4 years; 5 = 100 + quantity years; 9 unknown
+sim_obitos_brasil_<ano>.parquet,SEXO,string,Sex,Sexo,1 male; 2 female; 0 or 9 unknown
+sim_obitos_brasil_<ano>.parquet,RACACOR,string,Race/skin colour,Raça/cor,1 White; 2 Black; 3 Asian (amarela); 4 Brown (parda); 5 Indigenous
+sim_obitos_brasil_<ano>.parquet,ESTCIV,string,Marital status,Situação conjugal,1 single; 2 married; 3 widowed; 4 legally separated/divorced; 5 stable union; 9 unknown
+sim_obitos_brasil_<ano>.parquet,ESC,string,Schooling in years,Escolaridade em anos,1 none; 2 1-3 years; 3 4-7 years; 4 8-11 years; 5 12+ years; 9 unknown
+sim_obitos_brasil_<ano>.parquet,ESC2010,string,Schooling level (2010 form),"Escolaridade, nível (formulário 2010)",0 none; 1 elementary I (1st-4th grade); 2 elementary II (5th-8th grade); 3 high school; 4 incomplete higher education; 5 complete higher education; 9 unknown
+sim_obitos_brasil_<ano>.parquet,SERIESCFAL,string,Last school grade completed,Última série escolar concluída,1 to 8
+sim_obitos_brasil_<ano>.parquet,OCUP,string,Usual occupation (CBO 2002 code),Ocupação habitual (código CBO 2002),
+sim_obitos_brasil_<ano>.parquet,CODMUNRES,string,Municipality of residence (IBGE code),Município de residência (código IBGE),
+sim_obitos_brasil_<ano>.parquet,LOCOCOR,string,Place of death,Local de ocorrência do óbito,1 hospital; 2 other health facility; 3 home; 4 public road; 5 other; 6 indigenous village; 9 unknown
+sim_obitos_brasil_<ano>.parquet,CODESTAB,string,Health facility where death occurred (CNES code),Estabelecimento de saúde (código CNES),
+sim_obitos_brasil_<ano>.parquet,CODMUNOCOR,string,Municipality where death occurred (IBGE code),Município de ocorrência (código IBGE),
+sim_obitos_brasil_<ano>.parquet,IDADEMAE,integer,Mother's age in years (fetal/infant deaths),Idade da mãe em anos (óbitos fetais/infantis),
+sim_obitos_brasil_<ano>.parquet,ESCMAE,string,Mother's schooling in years,Escolaridade da mãe em anos,1 none; 2 1-3 years; 3 4-7 years; 4 8-11 years; 5 12+ years; 9 unknown
+sim_obitos_brasil_<ano>.parquet,ESCMAE2010,string,Mother's schooling level (2010 form),"Escolaridade da mãe, nível (formulário 2010)",0 none; 1 elementary I (1st-4th grade); 2 elementary II (5th-8th grade); 3 high school; 4 incomplete higher education; 5 complete higher education; 9 unknown
+sim_obitos_brasil_<ano>.parquet,SERIESCMAE,string,Mother's last school grade completed,Última série escolar concluída pela mãe,1 to 8
+sim_obitos_brasil_<ano>.parquet,OCUPMAE,string,Mother's usual occupation (CBO 2002 code),Ocupação habitual da mãe (código CBO 2002),
+sim_obitos_brasil_<ano>.parquet,QTDFILVIVO,integer,Mother's number of live-born children,Número de filhos nascidos vivos,99 (unknown) converted to null
+sim_obitos_brasil_<ano>.parquet,QTDFILMORT,integer,Mother's number of dead children (fetal losses/abortions),Número de filhos mortos (perdas fetais/abortos),99 (unknown) converted to null
+sim_obitos_brasil_<ano>.parquet,GRAVIDEZ,string,Type of pregnancy,Tipo de gravidez,1 single; 2 twin; 3 triplet or more; 9 unknown
+sim_obitos_brasil_<ano>.parquet,SEMAGESTAC,integer,Weeks of gestation,Semanas de gestação,99 (unknown) converted to null
+sim_obitos_brasil_<ano>.parquet,GESTACAO,string,Gestation band (old form),Faixa de semanas de gestação (formulário antigo),1 <22 weeks; 2 22-27; 3 28-31; 4 32-36; 5 37-41; 6 42+
+sim_obitos_brasil_<ano>.parquet,PARTO,string,Type of delivery,Tipo de parto,1 vaginal; 2 caesarean; 9 unknown
+sim_obitos_brasil_<ano>.parquet,OBITOPARTO,string,Death relative to delivery,Morte em relação ao parto,1 before; 2 during; 3 after; 9 unknown
+sim_obitos_brasil_<ano>.parquet,PESO,integer,Birth weight in grams,Peso ao nascer em gramas,
+sim_obitos_brasil_<ano>.parquet,TPMORTEOCO,string,When the death occurred (women of childbearing age),Momento do óbito (mulheres em idade fértil),1 pregnancy; 2 delivery; 3 abortion; 4 up to 42 days after delivery; 5 43 days to 1 year after; 8 none of these; 9 unknown
+sim_obitos_brasil_<ano>.parquet,OBITOGRAV,string,Death during pregnancy,Óbito na gravidez,1 yes; 2 no; 9 unknown
+sim_obitos_brasil_<ano>.parquet,OBITOPUERP,string,Death in the puerperium,Óbito no puerpério,"1 yes, up to 42 days after delivery; 2 yes, 43 days to 1 year; 3 no; 9 unknown"
+sim_obitos_brasil_<ano>.parquet,ASSISTMED,string,Received medical care during the illness that caused death,Recebeu assistência médica durante a doença,1 yes; 2 no; 9 unknown
+sim_obitos_brasil_<ano>.parquet,EXAME,string,Examination performed,Realização de exame,1 yes; 2 no; 9 unknown
+sim_obitos_brasil_<ano>.parquet,CIRURGIA,string,Surgery performed,Realização de cirurgia,1 yes; 2 no; 9 unknown
+sim_obitos_brasil_<ano>.parquet,NECROPSIA,string,Autopsy performed,Necropsia,1 yes; 2 no; 9 unknown
+sim_obitos_brasil_<ano>.parquet,LINHAA,string,"Death certificate Part I, line A (immediate cause); ICD-10 codes, each preceded by '*'","Parte I, linha A (causa terminal); códigos CID-10 precedidos de '*'",
+sim_obitos_brasil_<ano>.parquet,LINHAB,string,"Death certificate Part I, line B (antecedent cause); ICD-10 codes, each preceded by '*'","Parte I, linha B (causa antecedente)",
+sim_obitos_brasil_<ano>.parquet,LINHAC,string,"Death certificate Part I, line C (antecedent cause); ICD-10 codes, each preceded by '*'","Parte I, linha C (causa antecedente)",
+sim_obitos_brasil_<ano>.parquet,LINHAD,string,"Death certificate Part I, line D (underlying cause as reported); ICD-10 codes, each preceded by '*'","Parte I, linha D (causa básica informada)",
+sim_obitos_brasil_<ano>.parquet,LINHAII,string,"Death certificate Part II (contributing causes); ICD-10 codes, each preceded by '*'",Parte II (causas contribuintes); códigos CID-10 precedidos de '*',
+sim_obitos_brasil_<ano>.parquet,CAUSABAS,string,"Underlying cause of death (ICD-10, no dot: E149 = E14.9)","Causa básica do óbito (CID-10, sem ponto)",
+sim_obitos_brasil_<ano>.parquet,COMUNSVOIM,string,Municipality of the death verification service (SVO) or forensic institute (IML),Município do SVO ou do IML,
+sim_obitos_brasil_<ano>.parquet,DTATESTADO,date,Date the death certificate was signed,Data do atestado,
+sim_obitos_brasil_<ano>.parquet,CIRCOBITO,string,Type of violent death,Tipo de morte violenta,1 accident; 2 suicide; 3 homicide; 4 other; 9 unknown
+sim_obitos_brasil_<ano>.parquet,ACIDTRAB,string,Work-related accident,Acidente do trabalho,1 yes; 2 no; 9 unknown
+sim_obitos_brasil_<ano>.parquet,FONTE,string,Information source for CIRCOBITO and ACIDTRAB,Fonte da informação sobre o tipo de morte violenta,1 police report; 2 hospital; 3 family; 4 other; 9 unknown
+sim_obitos_brasil_<ano>.parquet,NUMEROLOTE,string,Batch number,Número do lote,
+sim_obitos_brasil_<ano>.parquet,TPPOS,string,Death investigated,Óbito investigado,"S yes; N no (the official PDF lists 1/2, the data uses S/N)"
+sim_obitos_brasil_<ano>.parquet,DTINVESTIG,date,Date of the death investigation,Data da investigação do óbito,
+sim_obitos_brasil_<ano>.parquet,CAUSABAS_O,string,Underlying cause before automatic reselection,Causa básica antes da resseleção automática,
+sim_obitos_brasil_<ano>.parquet,DTCADASTRO,date,Date the record was entered,Data do cadastro do óbito,
+sim_obitos_brasil_<ano>.parquet,ATESTANTE,string,Certifying physician,Condição do médico atestante,1 attending; 2 substitute; 3 IML; 4 SVO; 5 other
+sim_obitos_brasil_<ano>.parquet,STCODIFICA,string,Coding installation status,Status de instalação codificadora,S yes; N no
+sim_obitos_brasil_<ano>.parquet,CODIFICADO,string,Form coded,Formulário codificado,S yes; N no
+sim_obitos_brasil_<ano>.parquet,VERSAOSIST,string,System version,Versão do sistema,
+sim_obitos_brasil_<ano>.parquet,VERSAOSCB,string,Underlying-cause selector version,Versão do seletor de causa básica,
+sim_obitos_brasil_<ano>.parquet,FONTEINV,string,Investigation source,Fonte de investigação,1 maternal/infant death committee; 2 home visit/family interview; 3 health facility/medical record; 4 linked databases; 5 SVO; 6 IML; 7 other; 8 multiple; 9 unknown
+sim_obitos_brasil_<ano>.parquet,DTRECEBIM,date,Date received,Data do recebimento,
+sim_obitos_brasil_<ano>.parquet,ATESTADO,string,ICD-10 codes as written on the certificate,CIDs informados no atestado,
+sim_obitos_brasil_<ano>.parquet,DTRECORIGA,date,Original date received,Data do recebimento original,
+sim_obitos_brasil_<ano>.parquet,CAUSAMAT,string,ICD-10 of the external cause associated with a maternal cause,CID da causa externa associada a causa materna,
+sim_obitos_brasil_<ano>.parquet,ESCMAEAGR1,string,Mother's aggregated schooling (2010 form),Escolaridade da mãe agregada (formulário 2010),00 none; 01 elementary I incomplete; 02 elementary I complete; 03 elementary II incomplete; 04 elementary II complete; 05 high school incomplete; 06 high school complete; 07 higher education incomplete; 08 higher education complete; 09 unknown; 10 elementary I incomplete or unspecified; 11 elementary II incomplete or unspecified; 12 high school incomplete or unspecified
+sim_obitos_brasil_<ano>.parquet,ESCFALAGR1,string,Deceased's aggregated schooling (2010 form),Escolaridade do falecido agregada (formulário 2010),00 none; 01 elementary I incomplete; 02 elementary I complete; 03 elementary II incomplete; 04 elementary II complete; 05 high school incomplete; 06 high school complete; 07 higher education incomplete; 08 higher education complete; 09 unknown; 10 elementary I incomplete or unspecified; 11 elementary II incomplete or unspecified; 12 high school incomplete or unspecified
+sim_obitos_brasil_<ano>.parquet,STDOEPIDEM,string,Epidemiological death certificate status,Status de DO epidemiológica,1 yes; 0 no
+sim_obitos_brasil_<ano>.parquet,STDONOVA,string,New death certificate form status,Status de DO nova,1 yes; 0 no
+sim_obitos_brasil_<ano>.parquet,DIFDATA,integer,Days between the date of death and the original receipt date,Dias entre a data do óbito e o recebimento original,
+sim_obitos_brasil_<ano>.parquet,NUDIASOBCO,integer,Days between death and conclusion of the investigation,Dias entre o óbito e a conclusão da investigação,
+sim_obitos_brasil_<ano>.parquet,NUDIASOBIN,integer,Number of days (investigation-related) (Not described in the official layout),Número de dias (relativo à investigação) (Não descrito no leiaute oficial),
+sim_obitos_brasil_<ano>.parquet,DTCADINV,date,Date the investigation was entered,Data do cadastro da investigação,
+sim_obitos_brasil_<ano>.parquet,TPOBITOCOR,string,Timing of death after investigation,Momento do óbito após investigação,1 pregnancy; 2 abortion; 3 after abortion; 4 delivery or up to 1 h after; 5 puerperium up to 42 days; 6 43 days to 1 year after delivery; 7 not identified; 8 more than 1 year after delivery; 9 none of these; empty = not investigated
+sim_obitos_brasil_<ano>.parquet,DTCONINV,date,Date the investigation was concluded,Data da conclusão da investigação,
+sim_obitos_brasil_<ano>.parquet,FONTES,string,"Sources used in the investigation (6 flags: S filled, X empty)","Fontes da investigação (6 indicadores: S preenchido, X vazio)",
+sim_obitos_brasil_<ano>.parquet,TPRESGINFO,string,Whether the investigation recovered or corrected information,Resgate ou correção de informação na investigação,01 no change; 02 new information recovered; 03 original causes corrected
+sim_obitos_brasil_<ano>.parquet,TPNIVELINV,string,Investigating level,Nível investigador,E state; R regional; M municipal
+sim_obitos_brasil_<ano>.parquet,DTCADINF,date,"Date of the investigation record (when filled, the investigation took place)",Data do registro da investigação,
+sim_obitos_brasil_<ano>.parquet,MORTEPARTO,string,"Death relative to delivery, after investigation",Momento do óbito em relação ao parto após investigação,1 before; 2 during; 3 after; 9 unknown
+sim_obitos_brasil_<ano>.parquet,DTCONCASO,date,Case conclusion date,Data de conclusão do caso,
+sim_obitos_brasil_<ano>.parquet,ALTCAUSA,string,Cause of death changed after investigation,Alteração da causa após investigação,1 yes; 2 no
+sim_obitos_brasil_<ano>.parquet,ANO_ARQUIVO,integer,"Year of the source file (DO<UF><year>), derived from the file name","Ano do arquivo de origem, derivado do nome do arquivo",
+sim_obitos_brasil_<ano>.parquet,UF_ARQUIVO,string,Derived. State of the source file = state of RESIDENCE of the deceased (SIM files are organised by state of residence),Derivada. UF do arquivo de origem = UF de residência do falecido,
+sim_obitos_brasil_<ano>.parquet,DIABETES_CAUSA_BASICA,boolean,Derived. TRUE if CAUSABAS is ICD-10 E10-E14,Derivada. TRUE se CAUSABAS em E10-E14,
+sim_obitos_brasil_<ano>.parquet,DIABETES_PARTE1_LINHAS,boolean,Derived. TRUE if any of LINHAA-LINHAD contains ICD-10 E10-E14,Derivada. TRUE se alguma das LINHAA-LINHAD contém E10-E14,
+sim_obitos_brasil_<ano>.parquet,DIABETES_PARTE2_ASSOCIADA,boolean,Derived. TRUE if LINHAII contains ICD-10 E10-E14,Derivada. TRUE se LINHAII contém E10-E14,
+sim_obitos_brasil_<ano>.parquet,DIABETES_QUALQUER,boolean,Derived. TRUE if any of the three flags above is TRUE (any mention of diabetes),Derivada. TRUE se qualquer menção a diabetes,
+sim_obitos_brasil_<ano>.parquet,CAUSA_ASSOCIADA_1,string,Derived. First ICD-10 code in LINHAII,Derivada. 1º código CID-10 de LINHAII,
+sim_obitos_brasil_<ano>.parquet,CAUSA_ASSOCIADA_2,string,Derived. Second ICD-10 code in LINHAII,Derivada. 2º código CID-10 de LINHAII,
+sim_obitos_brasil_<ano>.parquet,IDADE_ANOS,integer,Derived. Age in completed years decoded from IDADE (0 under one year; null if unknown),Derivada. Idade em anos completos (0 se menor de 1 ano; nulo se ignorada),
+sih_internacoes_brasil_<ano>.parquet,UF_ZI,string,Managing municipality,Município gestor,
+sih_internacoes_brasil_<ano>.parquet,ANO_CMPT,integer,Processing (competence) year of the AIH,Ano de processamento da AIH,
+sih_internacoes_brasil_<ano>.parquet,MES_CMPT,integer,Processing (competence) month of the AIH,Mês de processamento da AIH,
+sih_internacoes_brasil_<ano>.parquet,ESPEC,string,Bed specialty,Especialidade do leito,
+sih_internacoes_brasil_<ano>.parquet,CGC_HOSP,string,Facility CNPJ (company registry number),CNPJ do estabelecimento,
+sih_internacoes_brasil_<ano>.parquet,N_AIH,string,"AIH (hospital admission authorisation) number. Identifies the admission bill, not the patient","Número da AIH (identifica a internação, não o paciente)",
+sih_internacoes_brasil_<ano>.parquet,IDENT,string,AIH type,Identificação do tipo da AIH,1 regular; 5 long stay (one AIH per month while the patient remains admitted)
+sih_internacoes_brasil_<ano>.parquet,CEP,string,Patient's postal code,CEP do paciente,
+sih_internacoes_brasil_<ano>.parquet,MUNIC_RES,string,Patient's municipality of residence (IBGE code),Município de residência do paciente (código IBGE),
+sih_internacoes_brasil_<ano>.parquet,NASC,date,Patient's date of birth,Data de nascimento do paciente,
+sih_internacoes_brasil_<ano>.parquet,SEXO,string,Patient's sex,Sexo do paciente,1 male; 3 female
+sih_internacoes_brasil_<ano>.parquet,UTI_MES_IN,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,UTI_MES_AN,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,UTI_MES_AL,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,UTI_MES_TO,integer,ICU days in the month,Dias de UTI no mês,
+sih_internacoes_brasil_<ano>.parquet,MARCA_UTI,string,Type of ICU used,Tipo de UTI utilizada,
+sih_internacoes_brasil_<ano>.parquet,UTI_INT_IN,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,UTI_INT_AN,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,UTI_INT_AL,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,UTI_INT_TO,integer,Intermediate care unit daily stays,Diárias em unidade intermediária,
+sih_internacoes_brasil_<ano>.parquet,DIAR_ACOM,integer,Companion daily stays,Diárias de acompanhante,
+sih_internacoes_brasil_<ano>.parquet,QT_DIARIAS,integer,Number of daily stays,Quantidade de diárias,
+sih_internacoes_brasil_<ano>.parquet,PROC_SOLIC,string,Requested procedure (SUS procedure table code),Procedimento solicitado,
+sih_internacoes_brasil_<ano>.parquet,PROC_REA,string,Performed procedure (SUS procedure table code),Procedimento realizado,
+sih_internacoes_brasil_<ano>.parquet,VAL_SH,float,Hospital services amount (BRL),Valor de serviços hospitalares (R$),
+sih_internacoes_brasil_<ano>.parquet,VAL_SP,float,Professional services amount (BRL),Valor de serviços profissionais (R$),
+sih_internacoes_brasil_<ano>.parquet,VAL_SADT,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_RN,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_ACOMP,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_ORTP,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_SANGUE,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_SADTSR,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_TRANSP,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_OBSANG,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_PED1AC,float,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,VAL_TOT,float,Total AIH amount (BRL),Valor total da AIH (R$),
+sih_internacoes_brasil_<ano>.parquet,VAL_UTI,float,ICU amount (BRL),Valor de UTI (R$),
+sih_internacoes_brasil_<ano>.parquet,US_TOT,float,Total amount in US dollars,Valor total em dólar,
+sih_internacoes_brasil_<ano>.parquet,DT_INTER,date,Admission date,Data de internação,
+sih_internacoes_brasil_<ano>.parquet,DT_SAIDA,date,Discharge date,Data de saída,
+sih_internacoes_brasil_<ano>.parquet,DIAG_PRINC,string,"Main diagnosis (ICD-10, no dot)",Diagnóstico principal (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAG_SECUN,string,Legacy secondary diagnosis; filled with zeros since Jan 2015. Use DIAGSEC1-DIAGSEC7,Diagnóstico secundário legado; zerado desde 2015. Usar DIAGSEC1-7,
+sih_internacoes_brasil_<ano>.parquet,COBRANCA,string,Reason for discharge or stay,Motivo de saída/permanência,
+sih_internacoes_brasil_<ano>.parquet,NATUREZA,string,Hospital legal nature (content only until May 2012),Natureza jurídica do hospital (conteúdo até maio/2012),
+sih_internacoes_brasil_<ano>.parquet,NAT_JUR,string,Facility legal nature (CONCLA classification),Natureza jurídica do estabelecimento (CONCLA),
+sih_internacoes_brasil_<ano>.parquet,GESTAO,string,Hospital management type,Tipo de gestão do hospital,
+sih_internacoes_brasil_<ano>.parquet,RUBRICA,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,IND_VDRL,string,VDRL test indicator,Indica exame VDRL,
+sih_internacoes_brasil_<ano>.parquet,MUNIC_MOV,string,Municipality of the facility (IBGE code),Município do estabelecimento (código IBGE),
+sih_internacoes_brasil_<ano>.parquet,COD_IDADE,string,Unit of IDADE,Unidade de medida da idade,2 days; 3 months; 4 years; 5 = 100 + IDADE years
+sih_internacoes_brasil_<ano>.parquet,IDADE,integer,Age quantity (unit in COD_IDADE). Use IDADE_ANOS for age in years,Idade (unidade em COD_IDADE),
+sih_internacoes_brasil_<ano>.parquet,DIAS_PERM,integer,Length of stay in days,Dias de permanência,
+sih_internacoes_brasil_<ano>.parquet,MORTE,boolean,Death during the admission,Indica óbito,TRUE / FALSE (source: 1 / 0)
+sih_internacoes_brasil_<ano>.parquet,NACIONAL,string,Patient's nationality code,Código da nacionalidade do paciente,
+sih_internacoes_brasil_<ano>.parquet,CAR_INT,string,Admission character (elective/urgency etc.),Caráter da internação,
+sih_internacoes_brasil_<ano>.parquet,TOT_PT_SP,integer,Zeroed field in the public files (always 0),Campo zerado nos arquivos públicos (sempre 0),
+sih_internacoes_brasil_<ano>.parquet,HOMONIMO,string,Indicates the patient may be a namesake of another AIH's patient,Indicador de homônimo,
+sih_internacoes_brasil_<ano>.parquet,NUM_FILHOS,integer,Patient's number of children,Número de filhos do paciente,
+sih_internacoes_brasil_<ano>.parquet,INSTRU,string,Patient's education level,Grau de instrução do paciente,
+sih_internacoes_brasil_<ano>.parquet,CID_NOTIF,string,Notification ICD-10,CID de notificação,
+sih_internacoes_brasil_<ano>.parquet,CONTRACEP1,string,Contraceptive type used,Tipo de contraceptivo utilizado,
+sih_internacoes_brasil_<ano>.parquet,CONTRACEP2,string,Second contraceptive type used,Segundo tipo de contraceptivo,
+sih_internacoes_brasil_<ano>.parquet,GESTRISCO,string,High-risk pregnancy indicator,Indicador de gestante de risco,
+sih_internacoes_brasil_<ano>.parquet,SEQ_AIH5,string,Long-stay (AIH type 5) sequence,Sequencial de longa permanência,
+sih_internacoes_brasil_<ano>.parquet,CBOR,string,Patient's occupation (CBO),Ocupação do paciente (CBO),
+sih_internacoes_brasil_<ano>.parquet,CNAER,string,Work-accident code,Código de acidente de trabalho,
+sih_internacoes_brasil_<ano>.parquet,VINCPREV,string,Social security link,Vínculo com a Previdência,
+sih_internacoes_brasil_<ano>.parquet,GESTOR_COD,string,Reason the health manager authorised the AIH,Motivo de autorização da AIH pelo gestor,
+sih_internacoes_brasil_<ano>.parquet,GESTOR_TP,string,Health manager type,Tipo de gestor,
+sih_internacoes_brasil_<ano>.parquet,CNES,string,Hospital CNES code,Código CNES do hospital,
+sih_internacoes_brasil_<ano>.parquet,CNPJ_MANT,string,Maintaining entity CNPJ,CNPJ da mantenedora,
+sih_internacoes_brasil_<ano>.parquet,CID_ASSO,string,Cause ICD-10 (zeros in the public files),CID causa (zerado nos arquivos públicos),
+sih_internacoes_brasil_<ano>.parquet,CID_MORTE,string,Death ICD-10 (zeros in this period),CID da morte (zerado neste período),
+sih_internacoes_brasil_<ano>.parquet,COMPLEX,string,Complexity,Complexidade,
+sih_internacoes_brasil_<ano>.parquet,FINANC,string,Funding type,Tipo de financiamento,
+sih_internacoes_brasil_<ano>.parquet,FAEC_TP,string,FAEC funding subtype,Subtipo de financiamento FAEC,
+sih_internacoes_brasil_<ano>.parquet,REGCT,string,Contractual rule,Regra contratual,
+sih_internacoes_brasil_<ano>.parquet,RACA_COR,string,Patient's race/skin colour,Raça/cor do paciente,Codes not listed in the official layout document
+sih_internacoes_brasil_<ano>.parquet,ETNIA,string,"Patient's ethnicity, if indigenous","Etnia do paciente, se indígena",
+sih_internacoes_brasil_<ano>.parquet,SEQUENCIA,integer,AIH sequence number within the batch,Sequencial da AIH na remessa,
+sih_internacoes_brasil_<ano>.parquet,REMESSA,string,Batch identifier,Número da remessa,
+sih_internacoes_brasil_<ano>.parquet,VAL_SH_FED,float,"Federal complement for hospital services (BRL), included in VAL_TOT",Complemento federal de serviços hospitalares (incluído no total),
+sih_internacoes_brasil_<ano>.parquet,VAL_SP_FED,float,"Federal complement for professional services (BRL), included in VAL_TOT",Complemento federal de serviços profissionais (incluído no total),
+sih_internacoes_brasil_<ano>.parquet,VAL_SH_GES,float,"State/municipal complement for hospital services (BRL), included in VAL_TOT","Complemento do gestor, serviços hospitalares (incluído no total)",
+sih_internacoes_brasil_<ano>.parquet,VAL_SP_GES,float,"State/municipal complement for professional services (BRL), included in VAL_TOT","Complemento do gestor, serviços profissionais (incluído no total)",
+sih_internacoes_brasil_<ano>.parquet,VAL_UCI,float,UCI amount (BRL),Valor de UCI (R$),
+sih_internacoes_brasil_<ano>.parquet,MARCA_UCI,string,Type of UCI used,Tipo de UCI utilizada,
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC1,string,Secondary diagnosis 1 (ICD-10),Diagnóstico secundário 1 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC2,string,Secondary diagnosis 2 (ICD-10),Diagnóstico secundário 2 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC3,string,Secondary diagnosis 3 (ICD-10),Diagnóstico secundário 3 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC4,string,Secondary diagnosis 4 (ICD-10),Diagnóstico secundário 4 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC5,string,Secondary diagnosis 5 (ICD-10),Diagnóstico secundário 5 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC6,string,Secondary diagnosis 6 (ICD-10),Diagnóstico secundário 6 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC7,string,Secondary diagnosis 7 (ICD-10),Diagnóstico secundário 7 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC8,string,Secondary diagnosis 8 (ICD-10),Diagnóstico secundário 8 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,DIAGSEC9,string,Secondary diagnosis 9 (ICD-10),Diagnóstico secundário 9 (CID-10),
+sih_internacoes_brasil_<ano>.parquet,TPDISEC1,string,Type of secondary diagnosis 1,Tipo de diagnóstico secundário 1,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC2,string,Type of secondary diagnosis 2,Tipo de diagnóstico secundário 2,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC3,string,Type of secondary diagnosis 3,Tipo de diagnóstico secundário 3,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC4,string,Type of secondary diagnosis 4,Tipo de diagnóstico secundário 4,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC5,string,Type of secondary diagnosis 5,Tipo de diagnóstico secundário 5,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC6,string,Type of secondary diagnosis 6,Tipo de diagnóstico secundário 6,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC7,string,Type of secondary diagnosis 7,Tipo de diagnóstico secundário 7,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC8,string,Type of secondary diagnosis 8,Tipo de diagnóstico secundário 8,
+sih_internacoes_brasil_<ano>.parquet,TPDISEC9,string,Type of secondary diagnosis 9,Tipo de diagnóstico secundário 9,
+sih_internacoes_brasil_<ano>.parquet,ANO_ARQUIVO,integer,"Year of the source file (RD<UF><yymm>), derived from the file name","Ano do arquivo de origem, derivado do nome do arquivo",
+sih_internacoes_brasil_<ano>.parquet,MES_ARQUIVO,integer,"Month of the source file, derived from the file name","Mês do arquivo de origem, derivado do nome do arquivo",
+sih_internacoes_brasil_<ano>.parquet,UF_ARQUIVO,string,Derived. State of the source file = state of the HOSPITAL (SIH files are organised by the state where the admission was billed); the patient's municipality of residence is MUNIC_RES,Derivada. UF do arquivo de origem = UF do hospital; a residência do paciente está em MUNIC_RES,
+sih_internacoes_brasil_<ano>.parquet,DIABETES_DIAG_PRINC,boolean,Derived. TRUE if DIAG_PRINC is ICD-10 E10-E14,Derivada. TRUE se DIAG_PRINC em E10-E14,
+sih_internacoes_brasil_<ano>.parquet,DIABETES_DIAG_SEC,boolean,Derived. TRUE if any DIAGSEC1-DIAGSEC9 is ICD-10 E10-E14,Derivada. TRUE se algum DIAGSEC em E10-E14,
+sih_internacoes_brasil_<ano>.parquet,DIABETES_QUALQUER,boolean,Derived. TRUE if either flag above is TRUE (any mention of diabetes),Derivada. TRUE se qualquer menção a diabetes,
+sih_internacoes_brasil_<ano>.parquet,CHAVE_PACIENTE,string,"Derived. Approximate patient key NASC_SEXO_MUNIC_RES (birth date yyyymmdd, sex, municipality). Public SIH has no patient identifier; collisions are possible","Derivada. Chave aproximada de paciente (nascimento, sexo, município); sujeita a colisões",
+sih_internacoes_brasil_<ano>.parquet,CONTINUACAO_INTERNACAO_LONGA,boolean,"Derived. TRUE when IDENT = 5 (continuation of a long-stay admission, not a readmission)",Derivada. TRUE quando IDENT = 5 (continuação de internação longa),
+sih_internacoes_brasil_<ano>.parquet,IDADE_ANOS,integer,Derived. Age in completed years decoded from COD_IDADE and IDADE (0 under one year),Derivada. Idade em anos completos (0 se menor de 1 ano),

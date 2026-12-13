@@ -25,7 +25,9 @@ raiz <- Sys.getenv("COLETA_DIABETES_BRASIL_ROOT", unset = "C:/ColetaDiabetes/bra
 pasta_saida <- file.path(raiz, "kaggle", "dataset")
 dir.create(pasta_saida, recursive = TRUE, showWarnings = FALSE)
 
-RETIRADAS <- list(SIM = "CRM", SIH = c("GESTOR_CPF", "INSC_PN", "AUD_JUST", "SIS_JUST"))
+# ESTABDESCR: texto livre (nome do estabelecimento), preenchido só em 638 óbitos de 2015;
+# redundante com CODESTAB (CNES). Vazio em Sergipe, por isso lá saiu como coluna vazia.
+RETIRADAS <- list(SIM = c("CRM", "ESTABDESCR"), SIH = c("GESTOR_CPF", "INSC_PN", "AUD_JUST", "SIS_JUST"))
 NOMES <- c(SIM = "sim_obitos_brasil", SIH = "sih_internacoes_brasil")
 
 colunas_vazias <- function(ds) {
@@ -43,17 +45,28 @@ for (sistema in c("SIM", "SIH")) {
               sistema, length(names(ds)), paste(RETIRADAS[[sistema]], collapse = ", "),
               length(vazias), paste(vazias, collapse = ", "), length(manter)))
 
-  anos <- ds %>% distinct(ANO_ARQUIVO) %>% collect() %>% pull() %>% sort()
+  # Um arquivo por ano, escrito em fluxo: cada arquivo tratado (UF x ano ou UF x mes)
+  # vira um ou mais grupos de linhas do arquivo anual. A memória fica limitada ao maior
+  # arquivo de origem; write_dataset() sobre o ano inteiro do SIH esgotou a RAM (8 GB).
+  esquema <- arrow::schema(lapply(manter, function(nome) ds$schema$GetFieldByName(nome)))
+  pasta_sis <- file.path(raiz, "dados", "consolidado", sistema)
+  anos <- sort(as.integer(list.files(pasta_sis, pattern = "^[0-9]{4}$")))
   for (ano in anos) {
-    temporario <- file.path(pasta_saida, paste0(".tmp_", sistema, "_", ano))
-    unlink(temporario, recursive = TRUE)
-    ds %>% filter(ANO_ARQUIVO == ano) %>% select(all_of(manter)) %>%
-      write_dataset(temporario, format = "parquet", basename_template = "parte-{i}.parquet")
-    partes <- list.files(temporario, full.names = TRUE)
-    stopifnot(length(partes) == 1)
+    origens <- sort(list.files(file.path(pasta_sis, ano), pattern = "\\.parquet$", full.names = TRUE))
     destino <- file.path(pasta_saida, sprintf("%s_%d.parquet", NOMES[[sistema]], ano))
-    file.rename(partes, destino)
-    unlink(temporario, recursive = TRUE)
+    temporario <- paste0(destino, ".parcial")
+    saida <- FileOutputStream$create(temporario)
+    escritor <- ParquetFileWriter$create(
+      esquema, saida,
+      properties = ParquetWriterProperties$create(names(esquema), compression = "zstd"))
+    for (origem in origens) {
+      tabela <- read_parquet(origem, col_select = all_of(manter), as_data_frame = FALSE)
+      escritor$WriteTable(tabela$cast(esquema), chunk_size = 1e6)
+      rm(tabela)
+    }
+    escritor$Close()
+    saida$close()
+    file.rename(temporario, destino)
     linhas <- open_dataset(destino) %>% count() %>% collect() %>% pull(n)
     resumo[[length(resumo) + 1]] <- data.frame(sistema = sistema, ano = ano, arquivo = basename(destino),
                                                linhas = linhas, colunas = length(manter),

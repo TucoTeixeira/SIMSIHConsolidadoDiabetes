@@ -6,12 +6,12 @@ Extensão nacional do projeto. Usa as **mesmas regras de tratamento** da consoli
 
 | | Sergipe | Brasil |
 |---|---|---|
-| Registros (2015–2024) | 142.586 óbitos; 1.000.143 internações | ≈ 13,9 milhões de óbitos; ≈ 127 milhões de internações |
+| Registros (2015–2024) | 142.586 óbitos; 1.000.143 internações | 14.484.496 óbitos; 121.564.255 internações |
 | Download | 84 MB | 10,3 GB |
 | Base consolidada | 1 arquivo Parquet por sistema | 1 arquivo por UF e ano (SIM) ou por UF e mês (SIH), com esquema único, lidos juntos com `arrow::open_dataset()` |
 | Memória | base inteira na memória (1,6 GB) | arquivo a arquivo; ≈ 1,6 GB por processo |
 | SIH | internações em hospitais de Sergipe | internações em todos os hospitais do país (inclui residentes internados fora do próprio estado) |
-| Edição pública (Kaggle) | sim | não |
+| Edição pública (Kaggle) | 1 arquivo por sistema | 1 arquivo por sistema e ano (20 arquivos, 5,9 GB) |
 
 ## Estrutura
 
@@ -21,6 +21,9 @@ brasil/
 │   ├── baixar_datasus_brasil.py   1. coleta (várias UFs, conversão em paralelo)
 │   ├── tratamento_brasil.R        2. tratamento arquivo a arquivo -> dados/consolidado/
 │   ├── agregacao_brasil.R         3. agregação por município e por UF de residência
+│   ├── edicao_publica_brasil.R    4. edição pública anual -> kaggle/dataset/
+│   ├── gerar_dicionario_kaggle_brasil.py  5. dicionário de colunas (EN/PT)
+│   ├── gerar_readme_kaggle_brasil.py      6. README e metadata do Kaggle, com números calculados dos arquivos
 │   └── testes/conferir_sergipe.R  conferência com a parte de Sergipe
 ├── dados/
 │   ├── brutos/SIM/<ano>/DO<UF><ano>.parquet
@@ -28,6 +31,7 @@ brasil/
 │   ├── consolidado/SIM/<ano>/DO<UF><ano>.parquet    (+ esquema_SIM.txt)
 │   ├── consolidado/SIH/<ano>/RD<UF><aa><mm>.parquet (+ esquema_SIH.txt)
 │   └── agregados/   SIM/SIH_diabetes_municipio_ano e _uf_ano (.csv e .parquet)
+├── kaggle/dataset/ edição pública (Parquet anuais, README, dicionário, metadata)
 ├── dicionarios/   CADMUN e TABUF (DATASUS) e lista de municípios do IBGE
 ├── apresentacoes/ relatório nacional (a fazer, após a coleta completa)
 └── logs/          coleta e tratamento: origem, md5, linhas, tempo e erros de cada arquivo
@@ -48,7 +52,12 @@ Na pasta `brasil` (por padrão `C:\ColetaDiabetes\brasil`; para outra pasta, def
 python scripts\baixar_datasus_brasil.py --processos 2
 Rscript scripts\tratamento_brasil.R --processos 2
 Rscript scripts\agregacao_brasil.R
+Rscript scripts\edicao_publica_brasil.R
+python scripts\gerar_dicionario_kaggle_brasil.py kaggle\dataset
+python scripts\gerar_readme_kaggle_brasil.py kaggle\dataset
 ```
+
+Publicação (só quem tem o token do Kaggle): `kaggle datasets create -p <pasta> --public` na primeira vez; depois, `kaggle datasets version` para dados novos ou `kaggle datasets metadata <id> --update -p <pasta>` só para o metadata. **Atenção:** `metadata --update` substitui todos os campos e, sem `"isPrivate"`, torna o dataset público; o gerador já define o campo.
 
 As duas primeiras etapas aceitam `--ufs`, `--anos` e `--sistema` e pulam o que já foi feito, então podem ser interrompidas e retomadas. Um erro de conversão num arquivo não interrompe os outros: ele é listado no fim e no log.
 
@@ -60,11 +69,11 @@ Rscript scripts\testes\conferir_sergipe.R
 
 ## Tempos medidos (máquina de 2 núcleos, 2 processos)
 
-| Etapa | Teste | Estimativa para o Brasil |
+| Etapa | Teste | Brasil completo (dez./2026) |
 |---|---|---|
-| Coleta | SE + AC, 10 anos (1,7 milhão de registros): 1 min | ≈ 1 a 1,5 h, dependendo da internet |
-| Tratamento | SP 2024 (3,2 milhões de registros): 88 s, 3,2 GB de pico | ≈ 1 a 1,5 h |
-| Agregação | SE + AC + SP 2024: 8 s | poucos minutos |
+| Coleta | SE + AC, 10 anos (1,7 milhão de registros): 1 min | ≈ 55 min (3.510 arquivos, 0 erros) |
+| Tratamento | SP 2024 (3,2 milhões de registros): 88 s, 3,2 GB de pico | ≈ 1 h |
+| Agregação | SE + AC + SP 2024: 8 s | ≈ 4 min |
 
 ## Decisões de tratamento próprias da base nacional
 
