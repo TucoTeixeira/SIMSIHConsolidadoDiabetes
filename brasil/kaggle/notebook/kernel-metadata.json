@@ -1,0 +1,16 @@
+{
+  "id": "tucoteixeira/diabetes-in-brazil-getting-started",
+  "title": "Diabetes in Brazil - Getting Started",
+  "code_file": "diabetes_brazil_getting_started.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "keywords": ["diabetes", "healthcare"],
+  "dataset_sources": ["tucoteixeira/diabetes-deaths-admissions-brazil-2015-2024"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

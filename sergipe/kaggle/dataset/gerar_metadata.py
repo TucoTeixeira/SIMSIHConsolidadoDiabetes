@@ -20,8 +20,8 @@ readme = (pasta / "README.md").read_text(encoding="utf-8")
 TIPO_KAGGLE = {"string": "string", "integer": "numeric", "float": "numeric",
                "date": "datetime", "boolean": "boolean"}
 
-FONTES = """- Brazil. Ministry of Health. DATASUS — Mortality Information System (SIM), files `SIM/CID10/DORES/DOSE<year>.dbc`, 2015–2024.
-- Brazil. Ministry of Health. DATASUS — Hospital Information System (SIH/SUS), files `SIHSUS/200801_/Dados/RDSE<yymm>.dbc`, 2015–2024.
+FONTES = """- Brazil. Ministry of Health. DATASUS — Mortality Information System (SIM), files `SIM/CID10/DORES/DOSEYYYY.dbc`, 2015–2024.
+- Brazil. Ministry of Health. DATASUS — Hospital Information System (SIH/SUS), files `SIHSUS/200801_/Dados/RDSEYYMM.dbc`, 2015–2024.
 - Downloaded from the DATASUS FTP (ftp.datasus.gov.br) or its public HTTPS mirror maintained by Raphael Saldanha (Fiocruz) on 10 Dec 2026; MD5 of every file logged.
 - Code: https://github.com/TucoTeixeira/simsihconsolidadodiabetes"""
 

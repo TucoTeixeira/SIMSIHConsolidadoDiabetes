@@ -4,8 +4,8 @@ Record-level microdata from Brazil's public health information systems for **all
 
 | Files | Source | Rows | Columns | Unit |
 |---|---|---|---|---|
-| `sim_obitos_brasil_<year>.parquet` (10 files, 0.6 GB) | **SIM** — Mortality Information System (death certificates) | 14,484,496 | 92 | one death, filed by state of **residence** |
-| `sih_internacoes_brasil_<year>.parquet` (10 files, 5.3 GB) | **SIH/SUS** — Hospital Information System of the public health system (AIH, reduced layout) | 121,564,255 | 114 | one admission bill, filed by state of the **hospital** |
+| `sim_obitos_brasil_YYYY.parquet` (10 files, 0.6 GB) | **SIM** — Mortality Information System (death certificates) | 14,484,496 | 92 | one death, filed by state of **residence** |
+| `sih_internacoes_brasil_YYYY.parquet` (10 files, 5.3 GB) | **SIH/SUS** — Hospital Information System of the public health system (AIH, reduced layout) | 121,564,255 | 114 | one admission bill, filed by state of the **hospital** |
 | `data_dictionary.csv` | — | 206 | — | one row per column, in English and Portuguese |
 | `arquivos.csv` | — | 20 | — | rows, columns and size of each yearly file |
 

@@ -26,8 +26,8 @@ PUBLICO = True  # decidido por Arthur em 12/12/2026
 LICENCA = "Attribution 4.0 International (CC BY 4.0)"  # nome aceito pela API do Kaggle
 TIPO_KAGGLE = {"string": "string", "integer": "numeric", "float": "numeric",
                "date": "datetime", "boolean": "boolean"}
-FONTES = """- Brazil. Ministry of Health. DATASUS — Mortality Information System (SIM), files `SIM/CID10/DORES/DO<UF><year>.dbc`, 27 states, 2015–2024.
-- Brazil. Ministry of Health. DATASUS — Hospital Information System (SIH/SUS), files `SIHSUS/200801_/Dados/RD<UF><yymm>.dbc`, 27 states, 2015–2024.
+FONTES = """- Brazil. Ministry of Health. DATASUS — Mortality Information System (SIM), files `SIM/CID10/DORES/DOUFYYYY.dbc`, 27 states, 2015–2024.
+- Brazil. Ministry of Health. DATASUS — Hospital Information System (SIH/SUS), files `SIHSUS/200801_/Dados/RDUFYYMM.dbc`, 27 states, 2015–2024.
 - Downloaded from the DATASUS FTP (ftp.datasus.gov.br) or its public HTTPS mirror maintained by Raphael Saldanha (Fiocruz) in December 2026; MD5 of every file logged.
 - Code: https://github.com/TucoTeixeira/simsihconsolidadodiabetes"""
 UFS = {
@@ -128,8 +128,8 @@ Record-level microdata from Brazil's public health information systems for **all
 
 | Files | Source | Rows | Columns | Unit |
 |---|---|---|---|---|
-| `sim_obitos_brasil_<year>.parquet` ({len(anos)} files, {mb.get('SIM', 0) / 1024:.1f} GB) | **SIM** — Mortality Information System (death certificates) | {n(S)} | {ncol_sim} | one death, filed by state of **residence** |
-| `sih_internacoes_brasil_<year>.parquet` ({len(anos)} files, {mb.get('SIH', 0) / 1024:.1f} GB) | **SIH/SUS** — Hospital Information System of the public health system (AIH, reduced layout) | {n(H)} | {ncol_sih} | one admission bill, filed by state of the **hospital** |
+| `sim_obitos_brasil_YYYY.parquet` ({len(anos)} files, {mb.get('SIM', 0) / 1024:.1f} GB) | **SIM** — Mortality Information System (death certificates) | {n(S)} | {ncol_sim} | one death, filed by state of **residence** |
+| `sih_internacoes_brasil_YYYY.parquet` ({len(anos)} files, {mb.get('SIH', 0) / 1024:.1f} GB) | **SIH/SUS** — Hospital Information System of the public health system (AIH, reduced layout) | {n(H)} | {ncol_sih} | one admission bill, filed by state of the **hospital** |
 | `data_dictionary.csv` | — | {n_dic} | — | one row per column, in English and Portuguese |
 | `arquivos.csv` | — | {len(anos) * 2} | — | rows, columns and size of each yearly file |
 
