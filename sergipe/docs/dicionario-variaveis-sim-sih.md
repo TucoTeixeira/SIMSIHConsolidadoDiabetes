@@ -454,7 +454,7 @@ O projeto passou a ter duas partes independentes dentro de `C:\ColetaDiabetes`, 
 ## 15. Base nacional completa e publicação (12–13/12/2026)
 
 - **Coleta:** 3.510 arquivos (270 do SIM e 3.240 do SIH), sem erros. São 14.484.496 óbitos e 121.564.255 internações, ocupando 6,3 GB em Parquet bruto. As estimativas anteriores (≈13,9 e ≈127 milhões) foram substituídas pelos valores reais.
-- **Tratamento:** 7,3 GB em `brasil\dados\consolidado`. A conferência com Sergipe passou: a base nacional reproduz célula a célula as bases de Sergipe; os óbitos por município são idênticos; as internações de residentes de Sergipe são as da parte de Sergipe mais 14.413 feitas em hospitais de outras UFs (BA 5.829, SP 2.791, AL 2.128, PE 1.543 e outras).
+- **Tratamento:** 7,3 GB em `brasil\dados\consolidado`. A conferência com Sergipe passou: a base nacional reproduz célula a célula as bases de Sergipe; os óbitos por município são idênticos; as internações de residentes de Sergipe são as da parte de Sergipe mais 14.458 feitas em hospitais de outras UFs (BA 5.829, SP 2.791, AL 2.128, PE 1.543 e outras).
 - **Validação da idade no SIH:** `IDADE_ANOS` coincide com a idade calculada pelas datas em 99,35% dos 88,8 milhões de registros comparáveis da última rodada, e difere em até 1 ano em 99,53%.
 - **Diabetes (2015–2024):**
   - Óbitos: 1.679.700 (11,6%) mencionam diabetes; 688.529 (41,0% destes) têm diabetes como causa básica.
@@ -464,7 +464,7 @@ O projeto passou a ter duas partes independentes dentro de `C:\ColetaDiabetes`, 
   - 20 arquivos anuais, comprimidos com zstd, somando 5,9 GB.
   - Os arquivos anuais são escritos em fluxo, arquivo de origem por arquivo de origem: `write_dataset()` sobre um ano inteiro do SIH esgotou os 8 GB de RAM.
   - Também foi retirada `ESTABDESCR` (SIM): texto livre com o nome do estabelecimento, preenchido em só 638 óbitos de 2015 e redundante com `CODESTAB`.
-- **Publicação no Kaggle:** os dois datasets são públicos, com licença CC BY 4.0 (escolha do Arthur), frequência de atualização "Never" (recorte fechado), fontes e descrições de arquivos e colunas no metadata.
+- **Publicação no Kaggle (13/12/2026):** os dois datasets são públicos, com licença CC BY 4.0 (escolha do Arthur), frequência de atualização "Never" (recorte fechado), fontes e descrições de arquivos e colunas enviadas no metadata (a exibição das descrições no site ainda precisa ser conferida).
   - Sergipe: https://www.kaggle.com/datasets/tucoteixeira/diabetes-deaths-admissions-sergipe-2015-2024 (capa escolhida pelo Arthur no site).
   - Brasil: https://www.kaggle.com/datasets/tucoteixeira/diabetes-deaths-admissions-brazil-2015-2024
   - **Cuidado:** `kaggle datasets metadata --update` substitui todos os campos, e sem `"isPrivate"` o dataset fica público. Os geradores (`gerar_metadata.py` e `gerar_readme_kaggle_brasil.py`) já definem esse campo. Na API, o nome da licença é "Attribution 4.0 International (CC BY 4.0)"; "CC-BY-4.0" é recusado.
